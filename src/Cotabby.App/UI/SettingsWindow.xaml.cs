@@ -16,15 +16,17 @@ using Cotabby.App.Settings;
 using Cotabby.Core.Metrics;
 using Cotabby.Core.Models;
 using Cotabby.Core.Presentation;
+using Cotabby.Core.Suggestions;
 using Cotabby.Inference;
 using Microsoft.Win32;
 
 namespace Cotabby.App.UI;
 
 /// <summary>
-/// Settings window matching the macOS original: a sidebar of category panes
-/// (General, Engine &amp; Model, Writing, Shortcuts, Apps, Advanced, About)
-/// with grouped cards on the right. Unlike the old tabbed layout there is no
+/// Settings window: a warm sidebar (Home, then the settings pages) and flat
+/// rows of settings on the right. Rows for features Cotabby doesn't have yet
+/// are shown greyed and inert (the <c>SoonRow</c> style) so the layout is
+/// complete without promising behaviour that isn't there. Unlike the old tabbed layout there is no
 /// Save button — every control commits straight to <see cref="AppHost.Settings"/>
 /// and calls <see cref="AppHost.PersistSettings"/>, mirroring how the macOS
 /// app applies preferences live.
@@ -43,11 +45,9 @@ public partial class SettingsWindow : Window
     private ProgressBar? _busyBar;
     private TextBlock? _busyLabel;
 
-    private FrameworkElement[] _panes = Array.Empty<FrameworkElement>();
-    private static readonly string[] PaneTitles =
-    {
-        "General", "Engine & Model", "Writing", "Shortcuts", "Apps", "Advanced", "Performance", "About",
-    };
+    // Sidebar items carry a Tag naming their pane; non-selectable header rows
+    // have no Tag. Keyed lookup keeps the nav order free to change.
+    private Dictionary<string, (FrameworkElement Pane, string Title)> _panes = new();
 
     private sealed record ChoiceItem(string Id, string Label)
     {
@@ -93,9 +93,19 @@ public partial class SettingsWindow : Window
         // stale instead of being written to a readout.
         _gpuSession = new PerformanceSamplingSession(_gpuTracker.Sample, _gpuTracker.Reset);
 
-        _panes = new FrameworkElement[]
+        _panes = new Dictionary<string, (FrameworkElement, string)>
         {
-            GeneralPane, EnginePane, WritingPane, ShortcutsPane, AppsPane, AdvancedPane, PerformancePane, AboutPane,
+            ["Home"] = (HomePane, "Home"),
+            ["General"] = (GeneralPane, "General"),
+            ["Shortcuts"] = (ShortcutsPane, "Shortcuts"),
+            ["Apps"] = (AppsPane, "Apps"),
+            ["Model"] = (EnginePane, "Model"),
+            ["AboutYou"] = (WritingPane, "About you"),
+            ["Memory"] = (MemoryPane, "Memory"),
+            ["Privacy"] = (PrivacyPane, "Privacy & data"),
+            ["Performance"] = (PerformancePane, "Performance"),
+            ["Advanced"] = (AdvancedPane, "Advanced"),
+            ["About"] = (AboutPane, "About"),
         };
 
         ApplyTheme();
@@ -109,6 +119,7 @@ public partial class SettingsWindow : Window
         SourceInitialized += (_, _) => ApplyTitleBarTheme(IsSystemLight());
 
         PopulateGeneral();
+        PopulateHome();
         PopulateEngine();
         PopulateWriting();
         PopulateShortcuts();
@@ -118,7 +129,7 @@ public partial class SettingsWindow : Window
         PopulateAbout();
 
         _loaded = true;
-        NavList.SelectedIndex = 0;
+        SelectPane("Home");
 
         Closed += (_, _) =>
         {
@@ -151,15 +162,21 @@ public partial class SettingsWindow : Window
     private void ApplyTheme()
     {
         bool light = IsSystemLight();
-        SetBrush("WindowBg", light ? "#F5F5F7" : "#1F1F1F");
-        SetBrush("SidebarBg", light ? "#ECECEE" : "#252525");
-        SetBrush("CardBg", light ? "#FFFFFF" : "#2A2A2A");
-        SetBrush("CardBorder", light ? "#E3E3E3" : "#3D3D3D");
-        SetBrush("TextPrimary", light ? "#1D1D1F" : "#E8E8E8");
-        SetBrush("TextSecondary", light ? "#6E6E73" : "#9A9A9A");
-        SetBrush("InputBg", light ? "#F2F2F4" : "#333333");
-        SetBrush("KeycapBg", light ? "#EFEFF1" : "#3A3A3A");
-        SetBrush("TrackOff", light ? "#D1D1D6" : "#4A4A4A");
+        // Warm paper palette: cream content on a slightly darker sidebar in
+        // light mode, warm charcoal in dark mode.
+        SetBrush("WindowBg", light ? "#FAF7F2" : "#252220");
+        SetBrush("SidebarBg", light ? "#F1EBE3" : "#1E1B19");
+        SetBrush("CardBg", light ? "#FFFFFF" : "#2F2B28");
+        SetBrush("CardBorder", light ? "#E2DBD1" : "#3A3532");
+        SetBrush("TextPrimary", light ? "#1C1814" : "#EFE9E1");
+        SetBrush("TextSecondary", light ? "#5F574F" : "#A89F95");
+        SetBrush("InputBg", light ? "#FFFFFF" : "#2F2B28");
+        SetBrush("KeycapBg", light ? "#EEE8E0" : "#2F2B28");
+        SetBrush("SegmentSel", light ? "#FFFFFF" : "#4A443F");
+        SetBrush("NavSel", light ? "#E3DCD3" : "#34302C");
+        SetBrush("ToggleOff", light ? "#6B635B" : "#8F867C");
+        SetBrush("TrackOff", light ? "#D9D1C6" : "#4A443F");
+        SetBrush("BarFill", light ? "#96908A" : "#6E6862");
         SetBrush("HoverBg", light ? "#0D000000" : "#12FFFFFF");
         ApplyTitleBarTheme(light);
     }
@@ -198,6 +215,10 @@ public partial class SettingsWindow : Window
             if (hwnd == IntPtr.Zero) return;
             int dark = light ? 0 : 1;
             _ = DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
+            // Windows 11: tint the caption to the sidebar so the title bar
+            // reads as part of the window. COLORREF is 0x00BBGGRR.
+            int caption = light ? 0x00E3EBF1 : 0x00191B1E;
+            _ = DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));
         }
         catch { /* pre-1809 builds lack the attribute */ }
     }
@@ -206,17 +227,115 @@ public partial class SettingsWindow : Window
 
     private void OnNavChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_panes.Length == 0) return;
-        var idx = Math.Clamp(NavList.SelectedIndex, 0, _panes.Length - 1);
-        for (int i = 0; i < _panes.Length; i++)
+        if (_panes.Count == 0) return;
+        if ((NavList.SelectedItem as ListBoxItem)?.Tag is not string tag || !_panes.ContainsKey(tag)) return;
+        foreach (var (key, entry) in _panes)
         {
-            _panes[i].Visibility = i == idx ? Visibility.Visible : Visibility.Collapsed;
+            entry.Pane.Visibility = key == tag ? Visibility.Visible : Visibility.Collapsed;
         }
-        Title = $"Settings — {PaneTitles[idx]}";
+        Title = tag == "Home" ? "Cotabby" : $"Cotabby — {_panes[tag].Title}";
+        if (tag == "Home") RefreshSuggestionStats();
 
         // GPU sampling and the request-table refresh run only while this pane is
         // actually on screen in a visible, non-minimized window.
         SyncGpuSamplingToVisibility();
+    }
+
+    private void SelectPane(string tag)
+    {
+        foreach (var item in NavList.Items)
+        {
+            if (item is ListBoxItem li && li.Tag as string == tag)
+            {
+                NavList.SelectedItem = li;
+                return;
+            }
+        }
+    }
+
+    private void OnFooterVersionClick(object sender, RoutedEventArgs e) => SelectPane("About");
+    private void OnGoPrivacy(object sender, RoutedEventArgs e) => SelectPane("Privacy");
+    private void OnGoShortcuts(object sender, RoutedEventArgs e) => SelectPane("Shortcuts");
+
+    // ---------- Home ----------
+
+    private void PopulateHome()
+    {
+        HomeEnableToggle.IsChecked = _host.Settings.Enabled;
+        UpdateHomeHeader();
+        BuildPlaceholderChart();
+        UpdateHomeShortcuts();
+    }
+
+    private void UpdateHomeHeader()
+    {
+        bool on = _host.Settings.Enabled;
+        HomeTitle.Text = on ? "Cotabby is on" : "Cotabby is off";
+        if (!on)
+        {
+            HomeStatus.Text = "Suggestions are off.";
+            return;
+        }
+        HomeStatus.Text = _host.Runtime.IsReady
+            ? $"Ready. {_host.Runtime.ActiveModel?.DisplayName}"
+            : _modelBusy ? "Getting the model ready…" : "No model loaded. Pick one in Model.";
+    }
+
+    /// <summary>
+    /// History isn't kept yet, so the 14-day chart is a fixed, greyed shape
+    /// that only shows where the feature will live.
+    /// </summary>
+    private void BuildPlaceholderChart()
+    {
+        ChartBars.Children.Clear();
+        double[] shape = { 0.04, 0.04, 0.12, 0.6, 0.95, 0.04, 0.28, 0.55, 0.8, 0.45, 0.22, 1.0, 0.65, 0.35 };
+        for (int i = 0; i < shape.Length; i++)
+        {
+            var bar = new Border
+            {
+                Height = Math.Max(3, 96 * shape[i]),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 6, 0),
+                CornerRadius = new CornerRadius(1),
+            };
+            bar.SetResourceReference(Border.BackgroundProperty, i == shape.Length - 1 ? "TextPrimary" : "BarFill");
+            ChartBars.Children.Add(bar);
+        }
+    }
+
+    private void UpdateHomeShortcuts()
+    {
+        bool phrase = _host.Settings.AcceptanceMode == "phrase";
+        HomeTabLabel.Text = phrase ? "keeps a phrase" : "keeps a word";
+        ShortcutTabDesc.Text = phrase
+            ? "Keeps the next phrase, up to a comma or full stop. Change it in General."
+            : "Keeps the next word. Change it in General.";
+        var keycap = AcceptKeycapLabel(MatchAcceptKey(_host.Settings.AcceptSuggestionKey).Id);
+        HomeAcceptGroup.Visibility = keycap == "—" ? Visibility.Collapsed : Visibility.Visible;
+        HomeAcceptKeycap.Text = keycap;
+    }
+
+    private void UpdateHomeStats()
+    {
+        var stats = _host.Statistics;
+        StatsOffHint.Visibility = stats.Enabled ? Visibility.Collapsed : Visibility.Visible;
+        HomeStatsGrid.Opacity = stats.Enabled ? 1.0 : 0.45;
+        if (!stats.Enabled)
+        {
+            StatShown.Text = StatKept.Text = StatAccepted.Text = "—";
+            return;
+        }
+        var snap = stats.Snapshot();
+        long Get(SuggestionStatistic k) => snap.TryGetValue(k, out var v) ? v : 0;
+        long shown = Get(SuggestionStatistic.Presented);
+        long presses = Get(SuggestionStatistic.AcceptedWord) + Get(SuggestionStatistic.AcceptedPhrase)
+            + Get(SuggestionStatistic.AcceptedWhole);
+        // Exhausted is recorded when a suggestion ends because it was accepted
+        // or typed through to the end, so it is the "kept in full" count.
+        long kept = Math.Min(shown, Get(SuggestionStatistic.Exhausted));
+        StatShown.Text = shown.ToString("N0");
+        StatKept.Text = shown == 0 ? "—" : $"{kept * 100 / shown}%";
+        StatAccepted.Text = presses.ToString("N0");
     }
 
     // ---------- General ----------
@@ -243,7 +362,17 @@ public partial class SettingsWindow : Window
     {
         if (!_loaded) return;
         var s = _host.Settings;
-        if (ReferenceEquals(sender, EnableToggle)) s.Enabled = EnableToggle.IsChecked == true;
+        if (ReferenceEquals(sender, EnableToggle) || ReferenceEquals(sender, HomeEnableToggle))
+        {
+            bool on = ((CheckBox)sender).IsChecked == true;
+            s.Enabled = on;
+            // Home and General show the same switch; keep both in step.
+            _loaded = false;
+            EnableToggle.IsChecked = on;
+            HomeEnableToggle.IsChecked = on;
+            _loaded = true;
+            UpdateHomeHeader();
+        }
         else if (ReferenceEquals(sender, LoginToggle)) s.LaunchAtLogin = LoginToggle.IsChecked == true;
         else if (ReferenceEquals(sender, MultiLineToggle)) s.AllowMultiLine = MultiLineToggle.IsChecked == true;
         else if (ReferenceEquals(sender, PunctToggle)) s.AcceptPunctuationWithWord = PunctToggle.IsChecked == true;
@@ -365,8 +494,10 @@ public partial class SettingsWindow : Window
         {
             RuntimeDot.Fill = (Brush)FindResource("OrangeBrush");
             RuntimeStatusText.Text = "Failed: " + error;
+            HomeStatus.Text = "The model didn't load. See Model.";
             return;
         }
+        UpdateHomeHeader();
         bool ready = _host.Runtime.IsReady;
         RuntimeDot.Fill = (Brush)FindResource(ready ? "GreenBrush" : "OrangeBrush");
         RuntimeStatusText.Text = ready
@@ -432,13 +563,13 @@ public partial class SettingsWindow : Window
         names.Children.Add(new TextBlock
         {
             Text = model.DisplayName,
-            FontSize = 13,
+            FontSize = 15,
             FontWeight = FontWeights.SemiBold,
         });
         var subtitle = new TextBlock
         {
             Text = model.Subtitle,
-            FontSize = 12,
+            FontSize = 13,
             Margin = new Thickness(0, 2, 0, 0),
             TextWrapping = TextWrapping.Wrap,
         };
@@ -453,7 +584,7 @@ public partial class SettingsWindow : Window
             var label = new TextBlock
             {
                 Text = "Preparing…",
-                FontSize = 12,
+                FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
@@ -529,7 +660,7 @@ public partial class SettingsWindow : Window
             var label = new TextBlock
             {
                 Text = "Downloaded",
-                FontSize = 12,
+                FontSize = 14,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
@@ -628,9 +759,9 @@ public partial class SettingsWindow : Window
 
     private static string LengthTitle(string id) => id switch
     {
-        CompletionLengthPreset.VeryShort => "Very Short",
+        CompletionLengthPreset.VeryShort => "Shortest",
         CompletionLengthPreset.Short => "Short",
-        CompletionLengthPreset.Medium => "Medium",
+        CompletionLengthPreset.Medium => "Normal",
         CompletionLengthPreset.Long => "Long",
         _ => id,
     };
@@ -639,14 +770,15 @@ public partial class SettingsWindow : Window
     {
         LengthPanel.Children.Clear();
         var s = _host.Settings;
-        var style = (Style)FindResource("RadioRow");
+        var style = (Style)FindResource("Segment");
         foreach (var (id, label) in CompletionLengthPreset.All)
         {
             var radio = new RadioButton
             {
                 Style = style,
                 GroupName = "LenPreset",
-                Content = $"{LengthTitle(id)} · {label}",
+                Content = LengthTitle(id),
+                ToolTip = label,
                 IsChecked = id == s.CompletionLengthPreset,
             };
             var chosen = id;
@@ -828,15 +960,17 @@ public partial class SettingsWindow : Window
 
     private void UpdateAcceptKeycap()
     {
-        AcceptKeycapText.Text = (AcceptKeyCombo.SelectedItem as ChoiceItem)?.Id switch
-        {
-            "DoubleTap" => "Tab ×2",
-            "Tilde" => "~",
-            "Backslash" => "\\",
-            "" => "—",
-            _ => "`",
-        };
+        AcceptKeycapText.Text = AcceptKeycapLabel((AcceptKeyCombo.SelectedItem as ChoiceItem)?.Id);
     }
+
+    private static string AcceptKeycapLabel(string? id) => id switch
+    {
+        "DoubleTap" => "Tab ×2",
+        "Tilde" => "~",
+        "Backslash" => "\\",
+        "" => "—",
+        _ => "`",
+    };
 
     private void OnAcceptKeyChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -845,6 +979,7 @@ public partial class SettingsWindow : Window
         _host.Settings.AcceptSuggestionKey = choice.Id;
         _host.PersistSettings();
         UpdateAcceptKeycap();
+        UpdateHomeShortcuts();
     }
 
     private void OnModeChanged(object sender, RoutedEventArgs e)
@@ -852,6 +987,7 @@ public partial class SettingsWindow : Window
         if (!_loaded) return;
         _host.Settings.AcceptanceMode = ModePhrase.IsChecked == true ? "phrase" : "word";
         _host.PersistSettings();
+        UpdateHomeShortcuts();
     }
 
     // ---------- Apps ----------
@@ -877,36 +1013,31 @@ public partial class SettingsWindow : Window
         {
             var empty = new TextBlock
             {
-                Text = "No apps disabled yet.",
-                FontSize = 12,
-                Margin = new Thickness(0, 10, 0, 6),
+                Text = "No apps yet. Cotabby suggests everywhere except protected fields.",
+                FontSize = 15,
+                Margin = new Thickness(0, 16, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
             };
             empty.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
             BlockedAppsPanel.Children.Add(empty);
             return;
         }
 
-        bool first = true;
         foreach (var app in apps.ToList())
         {
-            if (!first) BlockedAppsPanel.Children.Add(NewSeparator());
-            first = false;
-
-            var row = new Grid { MinHeight = 38 };
+            var row = new Grid { MinHeight = 56 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(new TextBlock
             {
                 Text = app,
-                FontSize = 13,
+                FontSize = 15,
                 VerticalAlignment = VerticalAlignment.Center,
             });
             var remove = new Button
             {
                 Style = (Style)FindResource("Btn"),
                 Content = "Remove",
-                FontSize = 11,
-                Padding = new Thickness(9, 3, 9, 3),
             };
             Grid.SetColumn(remove, 1);
             var name = app;
@@ -917,7 +1048,13 @@ public partial class SettingsWindow : Window
                 BuildBlockedAppRows();
             };
             row.Children.Add(remove);
-            BlockedAppsPanel.Children.Add(row);
+            var rowBorder = new Border
+            {
+                Child = row,
+                BorderThickness = new Thickness(0, 0, 0, 1),
+            };
+            rowBorder.SetResourceReference(Border.BorderBrushProperty, "CardBorder");
+            BlockedAppsPanel.Children.Add(rowBorder);
         }
     }
 
@@ -1063,9 +1200,15 @@ public partial class SettingsWindow : Window
         RefreshSuggestionStats();
     }
 
-    private void RefreshSuggestionStats() => SuggestionStatsText.Text =
-        (_host.Statistics.Enabled ? "Recording — " : "Off — ") +
-        string.Join(" · ", _host.Statistics.Snapshot().Select(pair => $"{pair.Key}: {pair.Value}"));
+    private void RefreshSuggestionStats()
+    {
+        SuggestionStatsText.Text = _host.Statistics.Enabled
+            ? string.Join(" · ", _host.Statistics.Snapshot().Where(p => p.Value > 0).Select(p => $"{p.Key}: {p.Value}"))
+            : "";
+        SuggestionStatsText.Visibility = SuggestionStatsText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SuggestionStatsClearButton.IsEnabled = _host.Statistics.Enabled;
+        UpdateHomeStats();
+    }
 
     private void OnPerfTrackChanged(object sender, RoutedEventArgs e)
     {
@@ -1105,9 +1248,7 @@ public partial class SettingsWindow : Window
     {
         get
         {
-            if (_panes.Length == 0) return false;
-            int idx = Math.Clamp(NavList.SelectedIndex, 0, _panes.Length - 1);
-            return ReferenceEquals(_panes[idx], PerformancePane);
+            return PerformancePane.Visibility == Visibility.Visible;
         }
     }
 
@@ -1229,12 +1370,16 @@ public partial class SettingsWindow : Window
     private void PopulateAbout()
     {
         var version = typeof(SettingsWindow).Assembly.GetName().Version;
-        VersionText.Text = $"Version {version?.ToString() ?? "unknown"}";
+        var shortVersion = version is null ? "unknown" : version.ToString(3);
+        VersionText.Text = shortVersion;
+        FooterVersion.Content = $"Cotabby {shortVersion}";
         try
         {
             var logo = new BitmapImage(new Uri("pack://application:,,,/Assets/CotabbyLogo.png"));
             AboutLogo.Background = new ImageBrush(logo) { Stretch = Stretch.UniformToFill };
             AboutLogoFallback.Visibility = Visibility.Collapsed;
+            SidebarLogo.Background = new ImageBrush(logo) { Stretch = Stretch.UniformToFill };
+            SidebarLogoFallback.Visibility = Visibility.Collapsed;
         }
         catch { /* asset ships separately — the emoji fallback stays */ }
     }

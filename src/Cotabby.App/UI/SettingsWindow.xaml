@@ -1,93 +1,155 @@
 <Window x:Class="Cotabby.App.UI.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings — General"
-        Width="860"
-        Height="600"
-        MinWidth="720"
-        MinHeight="520"
+        Title="Cotabby"
+        Width="1000"
+        Height="760"
+        MinWidth="820"
+        MinHeight="560"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBg}"
         Foreground="{DynamicResource TextPrimary}"
-        FontFamily="Segoe UI Variable Display, Segoe UI"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
     <Window.Resources>
-        <!-- Theme brushes: dark defaults; ApplyTheme() swaps values at runtime so
-             every DynamicResource repaints without re-templating. -->
-        <SolidColorBrush x:Key="WindowBg" Color="#1F1F1F" />
-        <SolidColorBrush x:Key="SidebarBg" Color="#252525" />
-        <SolidColorBrush x:Key="CardBg" Color="#2A2A2A" />
-        <SolidColorBrush x:Key="CardBorder" Color="#3D3D3D" />
-        <SolidColorBrush x:Key="TextPrimary" Color="#E8E8E8" />
-        <SolidColorBrush x:Key="TextSecondary" Color="#9A9A9A" />
-        <SolidColorBrush x:Key="InputBg" Color="#333333" />
-        <SolidColorBrush x:Key="KeycapBg" Color="#3A3A3A" />
-        <SolidColorBrush x:Key="TrackOff" Color="#4A4A4A" />
-        <SolidColorBrush x:Key="HoverBg" Color="#12FFFFFF" />
+        <!-- Theme brushes: warm light defaults; ApplyTheme() swaps values at
+             runtime so every DynamicResource repaints without re-templating. -->
+        <SolidColorBrush x:Key="WindowBg" Color="#FAF7F2" />
+        <SolidColorBrush x:Key="SidebarBg" Color="#F1EBE3" />
+        <SolidColorBrush x:Key="CardBg" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="CardBorder" Color="#E2DBD1" />
+        <SolidColorBrush x:Key="TextPrimary" Color="#1C1814" />
+        <SolidColorBrush x:Key="TextSecondary" Color="#5F574F" />
+        <SolidColorBrush x:Key="InputBg" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="KeycapBg" Color="#EEE8E0" />
+        <SolidColorBrush x:Key="SegmentSel" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="NavSel" Color="#E3DCD3" />
+        <SolidColorBrush x:Key="ToggleOff" Color="#6B635B" />
+        <SolidColorBrush x:Key="TrackOff" Color="#D9D1C6" />
+        <SolidColorBrush x:Key="BarFill" Color="#96908A" />
+        <SolidColorBrush x:Key="HoverBg" Color="#0D000000" />
 
         <!-- Fixed accents shared by both themes. -->
-        <SolidColorBrush x:Key="AccentBrush" Color="#007AFF" />
-        <SolidColorBrush x:Key="AccentTint" Color="#26007AFF" />
-        <SolidColorBrush x:Key="GreenBrush" Color="#22C55E" />
-        <SolidColorBrush x:Key="OrangeBrush" Color="#F97316" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#DD6528" />
+        <SolidColorBrush x:Key="AccentTint" Color="#26DD6528" />
+        <SolidColorBrush x:Key="GreenBrush" Color="#3F9B5A" />
+        <SolidColorBrush x:Key="OrangeBrush" Color="#DD6528" />
 
-        <Style x:Key="CardHeader" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="2,0,0,7" />
+        <FontFamily x:Key="SerifFont">Georgia, Cambria, Times New Roman</FontFamily>
+
+        <!-- ===== Typography ===== -->
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource SerifFont}" />
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="Margin" Value="0,0,0,18" />
         </Style>
-        <Style x:Key="Caption" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="Section" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,0,0,12" />
+            <Setter Property="Margin" Value="0,34,0,0" />
+        </Style>
+        <Style x:Key="RowTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="RowDesc" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Margin" Value="0,3,0,0" />
             <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <Style x:Key="RowLabel" TargetType="TextBlock">
+        <Style x:Key="Caption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock" BasedOn="{StaticResource RowTitle}" />
         <Style x:Key="Mono" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
             <Setter Property="FontSize" Value="12" />
         </Style>
+        <Style x:Key="StatNumber" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource SerifFont}" />
+            <Setter Property="FontSize" Value="32" />
+        </Style>
 
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource CardBg}" />
+        <!-- ===== Rows ===== -->
+        <!-- A setting row: title + description on the left, control on the right,
+             hairline divider below. -->
+        <Style x:Key="Row" TargetType="Border">
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,15,0,15" />
+            <Setter Property="MinHeight" Value="62" />
+        </Style>
+        <Style x:Key="LastRow" TargetType="Border" BasedOn="{StaticResource Row}">
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style x:Key="RowText" TargetType="StackPanel">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,32,0" />
+        </Style>
+        <!-- Features Cotabby doesn't ship yet: visible for parity with the
+             design, but greyed and inert. -->
+        <Style x:Key="SoonRow" TargetType="Border" BasedOn="{StaticResource Row}">
+            <Setter Property="Opacity" Value="0.45" />
+            <Setter Property="IsEnabled" Value="False" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            <Setter Property="ToolTip" Value="Not in Cotabby yet" />
+        </Style>
+        <Style x:Key="SoonBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="9" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="14" />
-            <Setter Property="Margin" Value="0,0,0,20" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="Padding" Value="7,1" />
+            <Setter Property="Margin" Value="10,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="SoonBadgeText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Text" Value="Not yet in Cotabby" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
         </Style>
         <Style x:Key="RowSep" TargetType="Border">
             <Setter Property="Height" Value="1" />
             <Setter Property="Background" Value="{DynamicResource CardBorder}" />
         </Style>
-        <Style x:Key="SettingRow" TargetType="Grid">
-            <Setter Property="MinHeight" Value="44" />
-        </Style>
 
-        <!-- macOS-style switch: CheckBox retemplated as a pill track + knob. -->
+        <!-- ===== Switch ===== -->
         <Style x:Key="Toggle" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Focusable" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Track" Width="38" Height="22" CornerRadius="11"
-                                Background="{DynamicResource TrackOff}">
-                            <Ellipse x:Name="Knob" Width="16" Height="16" Fill="White"
-                                     HorizontalAlignment="Left" Margin="3,0" />
+                        <Border x:Name="Track" Width="46" Height="26" CornerRadius="13"
+                                Background="Transparent" BorderThickness="1.5"
+                                BorderBrush="{DynamicResource ToggleOff}">
+                            <Ellipse x:Name="Knob" Width="16" Height="16"
+                                     Fill="{DynamicResource ToggleOff}"
+                                     HorizontalAlignment="Left" Margin="4,0" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Knob" Property="Fill" Value="White" />
+                                <Setter TargetName="Knob" Property="Width" Value="18" />
+                                <Setter TargetName="Knob" Property="Height" Value="18" />
                                 <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="Knob" Property="Margin" Value="3,0" />
                             </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.5" />
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource TextPrimary}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -95,27 +157,28 @@
             </Setter>
         </Style>
 
+        <!-- ===== Buttons ===== -->
         <Style x:Key="Btn" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-            <Setter Property="Background" Value="{DynamicResource KeycapBg}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
-            <Setter Property="Padding" Value="12,5" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ToggleOff}" />
+            <Setter Property="Padding" Value="16,7" />
+            <Setter Property="FontSize" Value="14" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="6"
+                        <Border x:Name="Bd" CornerRadius="7"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1"
+                                BorderThickness="1.5"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Opacity" Value="0.85" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBg}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
@@ -125,37 +188,49 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="AccentBtn" TargetType="Button" BasedOn="{StaticResource Btn}">
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+        <Style x:Key="LinkBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <TextBlock x:Name="T" Text="{TemplateBinding Content}" Background="Transparent" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="T" Property="TextDecorations" Value="Underline" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
+        <!-- ===== Inputs ===== -->
         <Style x:Key="Input" TargetType="TextBox">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
             <Setter Property="CaretBrush" Value="{DynamicResource TextPrimary}" />
             <Setter Property="Background" Value="{DynamicResource InputBg}" />
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Padding" Value="8,8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="Bd" CornerRadius="6"
+                        <Border x:Name="Bd" CornerRadius="7"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1">
+                                BorderThickness="1.5">
                             <Grid>
-                                <!-- Placeholder: Tag doubles as hint text so one style
-                                     serves every box without extra attached properties. -->
+                                <!-- Tag doubles as placeholder text. -->
+                                <!-- TextBoxView adds ~2px of its own inset; match it. -->
                                 <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}"
-                                           Margin="{TemplateBinding Padding}" FontSize="13"
+                                           Margin="10,0" FontSize="14" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextSecondary}"
                                            Visibility="Collapsed" IsHitTestVisible="False" />
-                                <ScrollViewer x:Name="PART_ContentHost"
-                                              Margin="{TemplateBinding Padding}"
-                                              VerticalAlignment="Center" />
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -173,7 +248,7 @@
 
         <Style x:Key="ComboItem" TargetType="ComboBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="Padding" Value="10,6" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBoxItem">
@@ -183,7 +258,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentTint}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource KeycapBg}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -192,8 +267,8 @@
         </Style>
         <Style x:Key="Combo" TargetType="ComboBox">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="MinWidth" Value="130" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinWidth" Value="170" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="ItemContainerStyle" Value="{StaticResource ComboItem}" />
             <Setter Property="Template">
@@ -204,20 +279,18 @@
                                           IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Border CornerRadius="6"
-                                                Background="{DynamicResource KeycapBg}"
-                                                BorderBrush="{DynamicResource CardBorder}"
-                                                BorderThickness="1" />
+                                        <Border CornerRadius="7"
+                                                Background="{DynamicResource KeycapBg}" />
                                     </ControlTemplate>
                                 </ToggleButton.Template>
                             </ToggleButton>
-                            <ContentPresenter Margin="10,5,26,5" IsHitTestVisible="False"
+                            <ContentPresenter Margin="12,7,30,7" IsHitTestVisible="False"
                                               Content="{TemplateBinding SelectionBoxItem}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               VerticalAlignment="Center" HorizontalAlignment="Left" />
                             <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                        FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       Margin="0,0,10,0" Foreground="{DynamicResource TextSecondary}"
+                                       Margin="0,0,12,0" Foreground="{DynamicResource TextSecondary}"
                                        IsHitTestVisible="False" />
                             <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                    AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
@@ -226,7 +299,7 @@
                                         BorderBrush="{DynamicResource CardBorder}"
                                         BorderThickness="1" Padding="4"
                                         MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
-                                    <ScrollViewer MaxHeight="220">
+                                    <ScrollViewer MaxHeight="240">
                                         <ItemsPresenter />
                                     </ScrollViewer>
                                 </Border>
@@ -238,7 +311,7 @@
         </Style>
 
         <Style x:Key="ModernSlider" TargetType="Slider">
-            <Setter Property="Height" Value="20" />
+            <Setter Property="Height" Value="22" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -266,10 +339,10 @@
                                     </RepeatButton>
                                 </Track.IncreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Width="16" Height="16">
+                                    <Thumb Width="18" Height="18">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Ellipse Fill="White" Stroke="#66000000" StrokeThickness="0.5" />
+                                                <Ellipse Fill="White" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" />
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
@@ -301,49 +374,28 @@
             </Setter>
         </Style>
 
-        <Style x:Key="RadioRow" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="0,7" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
-                            <Grid Width="18" Height="18" VerticalAlignment="Center">
-                                <Ellipse x:Name="Outer" Stroke="{DynamicResource TextSecondary}"
-                                         StrokeThickness="1.5" />
-                                <Ellipse x:Name="Dot" Width="7" Height="7" Fill="White"
-                                         Visibility="Collapsed" />
-                            </Grid>
-                            <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Outer" Property="Fill" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Outer" Property="Stroke" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <!-- Segmented control: muted track, the chosen option lifts to a light chip. -->
+        <Style x:Key="SegmentTrack" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource KeycapBg}" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-
         <Style x:Key="Segment" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
+            <Setter Property="FontSize" Value="15" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" CornerRadius="5" Padding="14,4" Background="Transparent">
+                        <Border x:Name="Bd" CornerRadius="6" Padding="18,7" Background="Transparent">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentBrush}" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SegmentSel}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -354,615 +406,1178 @@
 
         <Style x:Key="Keycap" TargetType="Border">
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Background" Value="{DynamicResource KeycapBg}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ToggleOff}" />
+            <Setter Property="BorderThickness" Value="1.5,1.5,1.5,3" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="Margin" Value="0,0,6,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="KeycapText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="14" />
         </Style>
 
+        <!-- ===== Sidebar ===== -->
         <Style x:Key="NavGlyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="Width" Value="22" />
-            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Margin" Value="0,0,14,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
         </Style>
         <Style x:Key="NavLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="16" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style x:Key="NavItem" TargetType="ListBoxItem">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Bd" CornerRadius="6" Margin="8,1" Padding="10,7"
-                                Background="Transparent">
-                            <ContentPresenter />
-                        </Border>
+                        <Grid Margin="0,2">
+                            <Border x:Name="Bd" CornerRadius="8" Margin="12,0" Padding="16,11"
+                                    Background="Transparent">
+                                <ContentPresenter />
+                            </Border>
+                            <Border x:Name="Bar" Width="3" CornerRadius="1.5" Margin="12,12,0,12"
+                                    HorizontalAlignment="Left" Background="{StaticResource AccentBrush}"
+                                    Visibility="Collapsed" />
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBg}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentTint}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavSel}" />
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="NavStatic" TargetType="ListBoxItem">
+            <Setter Property="IsEnabled" Value="False" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Page" TargetType="StackPanel">
+            <Setter Property="Margin" Value="60,48,60,48" />
+            <Setter Property="MaxWidth" Value="900" />
+        </Style>
     </Window.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="280" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ============================ SIDEBAR ============================ -->
-        <Border Background="{DynamicResource SidebarBg}"
-                BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,0,1,0">
-            <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0"
-                     Margin="0,10,0,10" SelectionChanged="OnNavChanged"
-                     ItemContainerStyle="{StaticResource NavItem}"
-                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE713;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="General" />
-                    </StackPanel>
-                </ListBoxItem>
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE950;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="Engine &amp; Model" />
-                    </StackPanel>
-                </ListBoxItem>
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE70F;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="Writing" />
-                    </StackPanel>
-                </ListBoxItem>
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE765;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="Shortcuts" />
-                    </StackPanel>
-                </ListBoxItem>
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE71D;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="Apps" />
-                    </StackPanel>
-                </ListBoxItem>
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE9E9;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="Advanced" />
-                    </StackPanel>
-                </ListBoxItem>
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE9D2;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="Performance" />
-                    </StackPanel>
-                </ListBoxItem>
-                <ListBoxItem>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE946;" />
-                        <TextBlock Style="{StaticResource NavLabel}" Text="About" />
-                    </StackPanel>
-                </ListBoxItem>
-            </ListBox>
+        <Border Background="{DynamicResource SidebarBg}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="30,30,20,22">
+                    <Border x:Name="SidebarLogo" Width="34" Height="34" CornerRadius="17"
+                            Background="{StaticResource AccentBrush}">
+                        <TextBlock x:Name="SidebarLogoFallback" Text="🐱" FontFamily="Segoe UI Emoji"
+                                   FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="Cotabby" FontFamily="{StaticResource SerifFont}" FontSize="28"
+                               Margin="14,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Button DockPanel.Dock="Bottom" x:Name="FooterVersion" Style="{StaticResource LinkBtn}"
+                        HorizontalAlignment="Left" Margin="30,0,0,24" FontSize="14"
+                        Foreground="{DynamicResource TextSecondary}" Content="Cotabby"
+                        Click="OnFooterVersionClick" ToolTip="About Cotabby" />
+
+                <ListBox x:Name="NavList" Background="Transparent" BorderThickness="0"
+                         SelectionChanged="OnNavChanged"
+                         ItemContainerStyle="{StaticResource NavItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBoxItem Tag="Home">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE80F;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Home" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Style="{StaticResource NavStatic}">
+                        <StackPanel>
+                            <Border Height="1" Background="{DynamicResource CardBorder}" Margin="20,8,20,0" />
+                            <TextBlock Text="Settings" FontSize="14" Foreground="{DynamicResource TextSecondary}"
+                                       Margin="30,20,0,6" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="General">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE713;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="General" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="Shortcuts">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE765;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Shortcuts" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="Apps">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xEA37;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Apps" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="Model">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE950;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Model" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="AboutYou">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE77B;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="About you" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="Memory">
+                        <StackPanel Orientation="Horizontal" Opacity="0.5"
+                                    ToolTip="Not in Cotabby yet">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE81C;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Memory" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="Privacy">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xEA18;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Privacy &amp; data" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="Performance">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE9D9;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Performance" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="Advanced">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE9E9;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="Advanced" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem Tag="About">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource NavGlyph}" Text="&#xE946;" />
+                            <TextBlock Style="{StaticResource NavLabel}" Text="About" />
+                        </StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </DockPanel>
         </Border>
 
         <!-- ============================ DETAIL ============================ -->
         <Grid Grid.Column="1">
 
-            <!-- ======================= GENERAL ======================= -->
-            <ScrollViewer x:Name="GeneralPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Status" />
-                    <Border Style="{StaticResource Card}" Padding="14,3">
-                        <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Enable Globally" />
-                                <CheckBox x:Name="EnableToggle" Style="{StaticResource Toggle}"
-                                          Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Open at Login" />
-                                <CheckBox x:Name="LoginToggle" Style="{StaticResource Toggle}"
-                                          Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Behavior" />
-                    <Border Style="{StaticResource Card}" Padding="14,3">
-                        <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Allow Multi-line Suggestions" />
-                                <CheckBox x:Name="MultiLineToggle" Style="{StaticResource Toggle}"
-                                          Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Accept Punctuation With Word" />
-                                <CheckBox x:Name="PunctToggle" Style="{StaticResource Toggle}"
-                                          Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Inline Emoji Picker" />
-                                <CheckBox x:Name="EmojiToggle" Style="{StaticResource Toggle}"
-                                          Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Orientation="Vertical" VerticalAlignment="Center">
-                                    <TextBlock Style="{StaticResource RowLabel}" Text="Pause in Low Power Mode" />
-                                    <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
-                                               Text="Pause suggestions while Windows energy saver is on to reduce battery use." />
-                                </StackPanel>
-                                <CheckBox x:Name="LowPowerToggle" Grid.Column="1" Style="{StaticResource Toggle}"
-                                          Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Display" />
-                    <Border Style="{StaticResource Card}" Padding="14,3">
-                        <Grid Style="{StaticResource SettingRow}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Show" />
-                                <Border Style="{StaticResource Keycap}" Margin="6,0" Padding="7,2">
-                                    <TextBlock Style="{StaticResource KeycapText}" FontSize="11" Text="Tab" />
-                                </Border>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Key Hint" />
-                            </StackPanel>
-                            <CheckBox x:Name="HintToggle" Style="{StaticResource Toggle}"
-                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
-                        </Grid>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Appearance" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource RowLabel}" Text="Ghost Text Color" />
-                            <StackPanel x:Name="SwatchPanel" Orientation="Horizontal" Margin="0,10,0,12" />
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}" Margin="0,4,0,0">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Ghost Text Opacity" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Slider x:Name="OpacitySlider" Style="{StaticResource ModernSlider}"
-                                            Width="180" Minimum="0.3" Maximum="1.0"
-                                            SmallChange="0.1" LargeChange="0.1" TickFrequency="0.1"
-                                            IsSnapToTickEnabled="True" ValueChanged="OnOpacityChanged" />
-                                    <TextBlock x:Name="OpacityLabel" Style="{StaticResource Mono}"
-                                               Width="42" TextAlignment="Right" VerticalAlignment="Center"
-                                               Margin="8,0,0,0" Text="100%" />
-                                </StackPanel>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ==================== ENGINE & MODEL ==================== -->
-            <ScrollViewer x:Name="EnginePane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Status" />
-                    <Border Style="{StaticResource Card}" Padding="14,3">
-                        <Grid Style="{StaticResource SettingRow}">
-                            <TextBlock Style="{StaticResource RowLabel}" Text="Runtime" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                        VerticalAlignment="Center">
-                                <Ellipse x:Name="RuntimeDot" Width="9" Height="9" Margin="0,1,7,0"
-                                         VerticalAlignment="Center" Fill="{StaticResource OrangeBrush}" />
-                                <TextBlock x:Name="RuntimeStatusText" Style="{StaticResource RowLabel}"
-                                           Foreground="{DynamicResource TextSecondary}" Text="Not loaded" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Models" />
-                    <Border Style="{StaticResource Card}" Padding="14,4">
-                        <StackPanel x:Name="ModelsPanel" />
-                    </Border>
-
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Folder" />
-                    <Border Style="{StaticResource Card}">
+            <!-- ========================= HOME ========================= -->
+            <ScrollViewer x:Name="HomePane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Page}">
+                    <Border Style="{StaticResource Row}" Padding="0,0,0,26">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="ModelsFolderText" Style="{StaticResource Mono}"
-                                       Foreground="{DynamicResource TextSecondary}"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                                       Margin="0,0,12,0" />
-                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open Folder"
-                                    Click="OnOpenModelsFolder" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="HomeTitle" Style="{StaticResource PageTitle}"
+                                           Margin="0" Text="Cotabby is on" />
+                                <TextBlock x:Name="HomeStatus" FontSize="17" Margin="0,6,0,0"
+                                           Foreground="{DynamicResource TextSecondary}" Text="Loading…" />
+                            </StackPanel>
+                            <CheckBox x:Name="HomeEnableToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
                         </Grid>
                     </Border>
-                </StackPanel>
-            </ScrollViewer>
 
-            <!-- ======================== WRITING ======================== -->
-            <ScrollViewer x:Name="WritingPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Length" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel x:Name="LengthPanel" Margin="0,-2" />
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Pause" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Stop suggesting for a while." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Style="{StaticResource Btn}" Content="15 min" />
+                                <Button Style="{StaticResource Btn}" Content="1 hour" Margin="12,0,0,0" />
+                                <Button Style="{StaticResource Btn}" Content="Until tomorrow" Margin="12,0,0,0" />
+                            </StackPanel>
+                        </Grid>
                     </Border>
 
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Profile" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource RowLabel}" Text="Name" />
-                            <TextBox x:Name="NameBox" Style="{StaticResource Input}"
-                                     Tag="What should Cotabby call you?" Margin="0,8,0,2"
-                                     MaxWidth="340" HorizontalAlignment="Left" MinWidth="340"
-                                     TextChanged="OnNameChanged" LostFocus="OnNameLostFocus" />
-                        </StackPanel>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Suggest in the last app" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Switch suggestions for the app you were just typing in. For now, use Apps to turn off an app." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
                     </Border>
 
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Languages" />
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource Section}">
+                        <Grid>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="This session" />
+                            <Button Style="{StaticResource LinkBtn}" HorizontalAlignment="Right" Content="Refresh"
+                                    Click="OnRefreshSuggestionStats" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}" Padding="0,22">
                         <StackPanel>
-                            <WrapPanel x:Name="LanguageChips" Margin="0,0,0,6" />
-                            <Grid Margin="0,2,0,0">
+                            <Grid x:Name="HomeStatsGrid">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" MaxWidth="260" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBox x:Name="LanguageBox" Style="{StaticResource Input}"
-                                         Tag="Add a language…" KeyDown="OnLanguageBoxKeyDown" />
-                                <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Add"
-                                        Margin="8,0,0,0" Click="OnAddLanguage" />
+                                <StackPanel>
+                                    <TextBlock x:Name="StatShown" Style="{StaticResource StatNumber}" Text="—" />
+                                    <TextBlock Style="{StaticResource Caption}" FontSize="15" Text="Suggestions shown" />
+                                </StackPanel>
+                                <Border Grid.Column="1" Width="1" Background="{DynamicResource CardBorder}" Margin="0,0,34,0" />
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock x:Name="StatKept" Style="{StaticResource StatNumber}" Text="—" />
+                                    <TextBlock Style="{StaticResource Caption}" FontSize="15" Text="Kept in full" />
+                                </StackPanel>
+                                <Border Grid.Column="3" Width="1" Background="{DynamicResource CardBorder}" Margin="0,0,34,0" />
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock x:Name="StatAccepted" Style="{StaticResource StatNumber}" Text="—" />
+                                    <TextBlock Style="{StaticResource Caption}" FontSize="15" Text="Tab presses kept" />
+                                </StackPanel>
                             </Grid>
-                            <WrapPanel x:Name="LanguageSuggestions" Margin="0,12,0,0" />
+                            <StackPanel x:Name="StatsOffHint" Orientation="Horizontal" Margin="0,14,0,0">
+                                <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
+                                           Text="Counting is off. Turn on session counts in" />
+                                <Button Style="{StaticResource LinkBtn}" FontSize="13" Margin="4,0,0,0"
+                                        Foreground="{StaticResource AccentBrush}" Content="Privacy &amp; data"
+                                        Click="OnGoPrivacy" />
+                            </StackPanel>
                         </StackPanel>
+                    </Border>
+
+                    <Border Margin="0,34,0,0" Opacity="0.45" IsEnabled="False"
+                            ToolTipService.ShowOnDisabled="True" ToolTip="Not in Cotabby yet">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="Last 14 days" />
+                                <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Caption}" FontSize="15" Margin="0,14,0,16"
+                                       Text="Words added per day. Cotabby keeps no history between sessions yet." />
+                            <UniformGrid x:Name="ChartBars" Rows="1" Height="96" />
+                            <Grid Margin="0,10,0,0">
+                                <TextBlock Style="{StaticResource Caption}" FontSize="15" Text="14 days ago" />
+                                <TextBlock Style="{StaticResource Caption}" FontSize="15" Text="Today"
+                                           HorizontalAlignment="Right" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Section}">
+                        <Grid>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="Shortcuts" />
+                            <Button Style="{StaticResource LinkBtn}" HorizontalAlignment="Right" Content="Change"
+                                    Click="OnGoShortcuts" />
+                        </Grid>
+                    </Border>
+                    <WrapPanel Margin="0,22,0,0">
+                        <StackPanel Margin="0,0,48,12">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource Keycap}"><TextBlock Style="{StaticResource KeycapText}" Text="Tab" /></Border>
+                            </StackPanel>
+                            <TextBlock x:Name="HomeTabLabel" Style="{StaticResource Caption}" FontSize="15"
+                                       Margin="0,12,0,0" Text="keeps a word" />
+                        </StackPanel>
+                        <StackPanel x:Name="HomeAcceptGroup" Margin="0,0,48,12">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource Keycap}"><TextBlock x:Name="HomeAcceptKeycap" Style="{StaticResource KeycapText}" Text="`" /></Border>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Caption}" FontSize="15" Margin="0,12,0,0"
+                                       Text="keeps all of it" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,48,12">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource Keycap}"><TextBlock Style="{StaticResource KeycapText}" Text="Esc" /></Border>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Caption}" FontSize="15" Margin="0,12,0,0"
+                                       Text="hides it" />
+                        </StackPanel>
+                    </WrapPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ======================= GENERAL ======================= -->
+            <ScrollViewer x:Name="GeneralPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="General" />
+
+                    <Border Style="{StaticResource Section}" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Suggestions" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Suggest as I type" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Show the rest of your sentence in grey." />
+                            </StackPanel>
+                            <CheckBox x:Name="EnableToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="When to suggest" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Ask with a Suggest now shortcut." />
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegmentTrack}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="WhenSoon" Content="As I type" IsChecked="True" />
+                                    <RadioButton Style="{StaticResource Segment}" GroupName="WhenSoon" Content="Only when I ask" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="How soon" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="How long Cotabby waits after a key before asking the model. Lower feels snappier." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="DebounceSlider" Style="{StaticResource ModernSlider}"
+                                        Width="190" Minimum="20" Maximum="300"
+                                        SmallChange="10" LargeChange="20" TickFrequency="10"
+                                        IsSnapToTickEnabled="True" ValueChanged="OnDebounceChanged" />
+                                <TextBlock x:Name="DebounceLabel" FontSize="14" Width="60" TextAlignment="Right"
+                                           VerticalAlignment="Center" Margin="10,0,0,0" Text="50 ms" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Suggestion length" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="How many words each suggestion can have." />
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegmentTrack}">
+                                <StackPanel x:Name="LengthPanel" Orientation="Horizontal" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Tab keeps" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="A phrase ends at a comma or full stop." />
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource SegmentTrack}">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="ModeWord" Style="{StaticResource Segment}"
+                                                 GroupName="AcceptMode" Content="A word" Checked="OnModeChanged" />
+                                    <RadioButton x:Name="ModePhrase" Style="{StaticResource Segment}"
+                                                 GroupName="AcceptMode" Content="A phrase" Checked="OnModeChanged" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Multi-line suggestions" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Let a suggestion continue onto the next line." />
+                            </StackPanel>
+                            <CheckBox x:Name="MultiLineToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Writing" />
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Fix typos" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Offer the right spelling after a misspelled word." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Keep punctuation with a word" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="A trailing comma or full stop comes along when Tab keeps a word." />
+                            </StackPanel>
+                            <CheckBox x:Name="PunctToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Pause after I ignore suggestions" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Stop suggesting in an app you keep ignoring." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Emoji picker" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Type a colon and a name, like :smile, to pick an emoji." />
+                            </StackPanel>
+                            <CheckBox x:Name="EmojiToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Appearance" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Suggestion colour" />
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Automatic follows your Windows theme." />
+                            <StackPanel x:Name="SwatchPanel" Orientation="Horizontal" Margin="0,12,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Suggestion opacity" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="How strongly the grey text shows." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="OpacitySlider" Style="{StaticResource ModernSlider}"
+                                        Width="190" Minimum="0.3" Maximum="1.0"
+                                        SmallChange="0.1" LargeChange="0.1" TickFrequency="0.1"
+                                        IsSnapToTickEnabled="True" ValueChanged="OnOpacityChanged" />
+                                <TextBlock x:Name="OpacityLabel" FontSize="14" Width="60" TextAlignment="Right"
+                                           VerticalAlignment="Center" Margin="10,0,0,0" Text="100%" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Show the Tab hint" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="A small Tab label after the suggestion." />
+                            </StackPanel>
+                            <CheckBox x:Name="HintToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="System" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Start with Windows" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Open Cotabby in the tray when you sign in." />
+                            </StackPanel>
+                            <CheckBox x:Name="LoginToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Pause in energy saver" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Stop suggesting while Windows energy saver is on." />
+                            </StackPanel>
+                            <CheckBox x:Name="LowPowerToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnGeneralToggle" Unchecked="OnGeneralToggle" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Check for updates" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Look for a new version when Cotabby starts and once a day." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ======================= SHORTCUTS ======================= -->
             <ScrollViewer x:Name="ShortcutsPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Mode" />
-                    <Border Style="{StaticResource Card}" Padding="14,3">
-                        <Grid Style="{StaticResource SettingRow}">
-                            <TextBlock Style="{StaticResource RowLabel}" Text="Acceptance Mode" />
-                            <Border CornerRadius="7" Background="{DynamicResource InputBg}" Padding="2"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton x:Name="ModeWord" Style="{StaticResource Segment}"
-                                                 GroupName="AcceptMode" Content="Word"
-                                                 Checked="OnModeChanged" />
-                                    <RadioButton x:Name="ModePhrase" Style="{StaticResource Segment}"
-                                                 GroupName="AcceptMode" Content="Phrase"
-                                                 Checked="OnModeChanged" />
-                                </StackPanel>
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Shortcuts" />
+                    <Border Style="{StaticResource Section}" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="While a suggestion shows" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Keep the next part" />
+                                <TextBlock x:Name="ShortcutTabDesc" Style="{StaticResource RowDesc}" Text="A word or a phrase, set in General." />
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource Keycap}" Margin="0">
+                                <TextBlock Style="{StaticResource KeycapText}" Text="Tab" />
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Keep all of it" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Double-tap Tab accepts a word or phrase first, then the rest on a second Tab within 0.3 seconds. Holding Tab doesn't count." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Style="{StaticResource Keycap}" MinWidth="34">
+                                    <TextBlock x:Name="AcceptKeycapText" Style="{StaticResource KeycapText}"
+                                               TextAlignment="Center" Text="`" />
+                                </Border>
+                                <ComboBox x:Name="AcceptKeyCombo" Style="{StaticResource Combo}"
+                                          Margin="8,0,0,0" SelectionChanged="OnAcceptKeyChanged" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Hide it" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Arrow keys, Enter and Delete hide it too." />
+                            </StackPanel>
+                            <Border Grid.Column="1" Style="{StaticResource Keycap}" Margin="0">
+                                <TextBlock Style="{StaticResource KeycapText}" Text="Esc" />
                             </Border>
                         </Grid>
                     </Border>
 
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Keys" />
-                    <Border Style="{StaticResource Card}" Padding="14,3">
-                        <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Accept Word" />
-                                <Border Style="{StaticResource Keycap}" HorizontalAlignment="Right">
-                                    <TextBlock Style="{StaticResource KeycapText}" Text="Tab" />
-                                </Border>
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Accept Entire Suggestion" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                            VerticalAlignment="Center">
-                                    <Border Style="{StaticResource Keycap}" MinWidth="30">
-                                        <TextBlock x:Name="AcceptKeycapText" Style="{StaticResource KeycapText}"
-                                                   TextAlignment="Center" Text="`" />
-                                    </Border>
-                                    <ComboBox x:Name="AcceptKeyCombo" Style="{StaticResource Combo}"
-                                              Margin="10,0,0,0" SelectionChanged="OnAcceptKeyChanged" />
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Anywhere" />
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Suggest now" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
                                 </StackPanel>
-                            </Grid>
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,12"
-                                       TextWrapping="Wrap"
-                                       Text="Double-tap Tab accepts a word or phrase first, then accepts the remaining suggestion on a separate Tab press within 0.3 seconds. Holding Tab does not trigger the double-tap." />
-                        </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Ask for a suggestion right away." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Border Style="{StaticResource Keycap}"><TextBlock Style="{StaticResource KeycapText}" Text="Ctrl" /></Border>
+                                <Border Style="{StaticResource Keycap}"><TextBlock Style="{StaticResource KeycapText}" Text="Shift" /></Border>
+                                <Border Style="{StaticResource Keycap}" Margin="0"><TextBlock Style="{StaticResource KeycapText}" Text="Space" /></Border>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Turn Cotabby on or off" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="A global shortcut. Use the tray icon for now." />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Set shortcut" />
+                        </Grid>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ========================== APPS ========================== -->
             <ScrollViewer x:Name="AppsPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Protected fields" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <CheckBox x:Name="SmarterFieldsToggle" Content="Enable extra field protection"
-                                      Checked="OnSmarterFieldsChanged" Unchecked="OnSmarterFieldsChanged" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="When enabled, 1Password, KeePass, KeePassXC, Bitwarden, Enpass and Dashlane are protected by default. Mixed-character runs in single-line fields pause suggestions until whitespace. This heuristic can pause code or identifiers and is not guaranteed password detection. Existing credential protection always stays on." />
-                        </StackPanel>
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Apps" />
+                    <Border Style="{StaticResource Section}" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Cotabby stays quiet in" />
                     </Border>
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Disabled Apps" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Caption}"
-                                       Text="Cotabby stays quiet in these apps." />
-                            <StackPanel x:Name="BlockedAppsPanel" Margin="0,8,0,0" />
-                            <Border Style="{StaticResource RowSep}" Margin="0,8,0,0" />
-                            <Grid Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" MaxWidth="260" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="NewAppBox" Style="{StaticResource Input}"
-                                         Tag="Process name (no .exe)" KeyDown="OnNewAppKeyDown" />
-                                <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Add"
-                                        Margin="8,0,0,0" Click="OnAddBlockedApp" />
-                            </Grid>
-                        </StackPanel>
+                    <StackPanel x:Name="BlockedAppsPanel" />
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" MaxWidth="320" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NewAppBox" Style="{StaticResource Input}"
+                                 Tag="Process name, like slack" KeyDown="OnNewAppKeyDown" />
+                        <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Add"
+                                Margin="12,0,0,0" Click="OnAddBlockedApp" />
+                    </Grid>
+
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Protected fields" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Extra field protection" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Also stays quiet in 1Password, KeePass, KeePassXC, Bitwarden, Enpass and Dashlane, and pauses on mixed-character runs in single-line fields until a space. This can pause code or identifiers. Password and sign-in fields are always skipped." />
+                            </StackPanel>
+                            <CheckBox x:Name="SmarterFieldsToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnSmarterFieldsChanged" Unchecked="OnSmarterFieldsChanged" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Apps you've typed in" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="A list of recent apps with a switch for each." />
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- ======================== ADVANCED ======================== -->
-            <ScrollViewer x:Name="AdvancedPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Debounce" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Trigger Debounce" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Slider x:Name="DebounceSlider" Style="{StaticResource ModernSlider}"
-                                            Width="200" Minimum="20" Maximum="300"
-                                            SmallChange="10" LargeChange="20" TickFrequency="10"
-                                            IsSnapToTickEnabled="True" ValueChanged="OnDebounceChanged" />
-                                    <TextBlock x:Name="DebounceLabel" Style="{StaticResource Mono}"
-                                               Width="56" TextAlignment="Right" VerticalAlignment="Center"
-                                               Margin="8,0,0,0" Text="50 ms" />
-                                </StackPanel>
-                            </Grid>
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,4"
-                                       Text="How long Cotabby waits after a keystroke before asking the model. Lower feels snappier; higher saves work while you type in bursts." />
-                        </StackPanel>
+            <!-- ========================== MODEL ========================== -->
+            <ScrollViewer x:Name="EnginePane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Model" />
+                    <Border Style="{StaticResource Row}" BorderThickness="0,1,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Status" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Runs on this PC with llama.cpp." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="RuntimeDot" Width="9" Height="9" Margin="0,1,8,0"
+                                         VerticalAlignment="Center" Fill="{StaticResource OrangeBrush}" />
+                                <TextBlock x:Name="RuntimeStatusText" FontSize="14"
+                                           Foreground="{DynamicResource TextSecondary}" Text="Not loaded" />
+                            </StackPanel>
+                        </Grid>
                     </Border>
 
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Battery-aware inference" />
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Models" />
+                    </Border>
+                    <StackPanel x:Name="ModelsPanel" />
+
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Folder" />
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ModelsFolderText" Style="{StaticResource Mono}" FontSize="13"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                       Margin="0,0,16,0" />
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open folder"
+                                    Click="OnOpenModelsFolder" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ======================== ABOUT YOU ======================== -->
+            <ScrollViewer x:Name="WritingPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="About you" />
+                    <Border Style="{StaticResource Row}" BorderThickness="0,1,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Your name" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="So suggestions can sign off and refer to you." />
+                            </StackPanel>
+                            <TextBox x:Name="NameBox" Grid.Column="1" Style="{StaticResource Input}" Width="300"
+                                     Tag="What should Cotabby call you?"
+                                     TextChanged="OnNameChanged" LostFocus="OnNameLostFocus" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
                         <StackPanel>
-                            <CheckBox x:Name="BatteryAwareToggle" Content="Reduce inference while on battery"
-                                      Checked="OnBatterySettingsChanged" Unchecked="OnBatterySettingsChanged" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="On battery: double debounce and lower completion length one tier. Below the threshold: defer new requests until charge recovers by five points or AC returns. Unknown state and charging keep normal behavior. Existing work is not canceled just because power changes." />
-                            <Slider x:Name="BatteryThresholdSlider" Minimum="5" Maximum="95" TickFrequency="5"
-                                    IsSnapToTickEnabled="True" Margin="0,12,0,8" ValueChanged="OnBatteryThresholdChanged" />
-                            <TextBlock x:Name="BatteryPostureText" Style="{StaticResource Caption}" />
-                            <Button Style="{StaticResource Btn}" Content="Refresh power status" Margin="0,8,0,0"
-                                    HorizontalAlignment="Left" Click="OnRefreshBatteryStatus" />
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Languages you write in" />
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Up to six." />
+                            <WrapPanel x:Name="LanguageChips" Margin="0,14,0,4" />
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MaxWidth="300" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="LanguageBox" Style="{StaticResource Input}"
+                                         Tag="Add a language…" KeyDown="OnLanguageBoxKeyDown" />
+                                <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Add"
+                                        Margin="12,0,0,0" Click="OnAddLanguage" />
+                            </Grid>
+                            <WrapPanel x:Name="LanguageSuggestions" Margin="0,12,0,0" />
                         </StackPanel>
                     </Border>
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Diagnostics" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource RowLabel}" Text="Log verbosity" />
-                            <ComboBox x:Name="LogVerbosityCombo" Margin="0,8,0,8" SelectionChanged="OnLogVerbosityChanged">
-                                <ComboBoxItem Content="Information (default)" Tag="information" />
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="A few lines about you" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Your role, where you work, how you like to write." />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Edit" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Sign-off" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="How you end an email, offered after a closing line." />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Edit" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ========================= MEMORY ========================= -->
+            <ScrollViewer x:Name="MemoryPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Page}">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                        <TextBlock Style="{StaticResource PageTitle}" Margin="0" Text="Memory" />
+                        <Border Style="{StaticResource SoonBadge}" Margin="16,6,0,0"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" FontSize="15" Margin="0,0,0,10"
+                               Text="Cotabby doesn't remember anything between suggestions yet. These are planned and do nothing today." />
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0,1,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Remember facts I type" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Addresses, links and names you type often, kept encrypted on this PC." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="What Cotabby remembers" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="See, edit or delete each item." />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Export or clear" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Save a copy, or forget everything." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Style="{StaticResource Btn}" Content="Export" />
+                                <Button Style="{StaticResource Btn}" Content="Clear" Margin="12,0,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ===================== PRIVACY & DATA ===================== -->
+            <ScrollViewer x:Name="PrivacyPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Privacy &amp; data" />
+                    <Border Style="{StaticResource Row}" BorderThickness="0,1,0,1">
+                        <StackPanel Style="{StaticResource RowText}">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Where your text goes" />
+                            <TextBlock Style="{StaticResource RowDesc}" Text="Runs on this PC. Your text never leaves it. No account, no telemetry." />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <StackPanel Style="{StaticResource RowText}">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="What Cotabby reads" />
+                            <TextBlock Style="{StaticResource RowDesc}" Text="The text before your caret in the focused field and the app's name. Skips password, sign-in, verification and payment fields before reading them." />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Use nearby text" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Read the subject, labels and last message near the box you type in." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Use what I worked on recently" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Text from windows you looked at recently, kept in memory only." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Hide suggestions from screen sharing" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Keep the grey text out of screenshots and recordings." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Your style" />
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Learn my writing style" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Remember sentences where you kept a suggestion, so new ones sound like you." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource SoonRow}" BorderThickness="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="Match the person I write to" />
+                                    <Border Style="{StaticResource SoonBadge}"><TextBlock Style="{StaticResource SoonBadgeText}" /></Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Copy how you wrote to the same person before." />
+                            </StackPanel>
+                            <CheckBox Grid.Column="1" Style="{StaticResource Toggle}" />
+                        </Grid>
+                    </Border>
+
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Counts and logs" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Count suggestions this session" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Counters only, for Home. No text, app names, times or files. Reset when Cotabby quits." />
+                                <TextBlock x:Name="SuggestionStatsText" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                                <Button x:Name="SuggestionStatsClearButton" Style="{StaticResource Btn}"
+                                        Content="Clear counts" Margin="0,10,0,0" HorizontalAlignment="Left"
+                                        Click="OnClearSuggestionStats" />
+                            </StackPanel>
+                            <CheckBox x:Name="SuggestionStatsToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      VerticalAlignment="Top" Margin="0,2,0,0"
+                                      Checked="OnSuggestionStatsChanged" Unchecked="OnSuggestionStatsChanged" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Record request times" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Time, model and generation time for shown suggestions. Newest 200 kept on this PC. See Performance." />
+                            </StackPanel>
+                            <CheckBox x:Name="PerfTrackToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnPerfTrackChanged" Unchecked="OnPerfTrackChanged" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Log detail" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="Secrets are always redacted. Logs rotate at 8 MiB with three backups. Older logs may still hold private text." />
+                            </StackPanel>
+                            <ComboBox x:Name="LogVerbosityCombo" Grid.Column="1" Style="{StaticResource Combo}"
+                                      SelectionChanged="OnLogVerbosityChanged">
+                                <ComboBoxItem Content="Information" Tag="information" />
                                 <ComboBoxItem Content="Debug" Tag="debug" />
                                 <ComboBoxItem Content="Warning" Tag="warning" />
                                 <ComboBoxItem Content="Error" Tag="error" />
                             </ComboBox>
-                            <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
-                                       Text="Applies immediately to all diagnostic sinks. Secrets are always redacted. Logs rotate at 8 MiB with three backups by default; reopen a tail after rotation. Older logs may still contain private text. Size/retention settings in settings.json apply after restart." />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Paths" />
-                    <Border Style="{StaticResource Card}" Padding="14,6">
-                        <StackPanel>
-                            <Grid MinHeight="48">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Style="{StaticResource Caption}" Text="Settings" />
-                                    <TextBlock x:Name="SettingsPathText" Style="{StaticResource Mono}"
-                                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open"
-                                        Click="OnOpenSettingsFile" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid MinHeight="48">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Style="{StaticResource Caption}" Text="Models" />
-                                    <TextBlock x:Name="ModelsPathText" Style="{StaticResource Mono}"
-                                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open"
-                                        Click="OnOpenModelsFolder" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid MinHeight="48">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Style="{StaticResource Caption}" Text="Log" />
-                                    <TextBlock x:Name="LogPathText" Style="{StaticResource Mono}"
-                                               TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                                </StackPanel>
-                                <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open"
-                                        Click="OnOpenLog" />
-                            </Grid>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ====================== PERFORMANCE ====================== -->
             <ScrollViewer x:Name="PerformancePane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Live" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Cotabby GPU" />
-                                <TextBlock x:Name="GpuProcessText" Grid.Column="1" Style="{StaticResource Mono}"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center" Text="—" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Machine GPU" />
-                                <TextBlock x:Name="GpuDeviceText" Grid.Column="1" Style="{StaticResource Mono}"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center" Text="—" />
-                            </Grid>
-                            <Border Style="{StaticResource RowSep}" />
-                            <Grid Style="{StaticResource SettingRow}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Style="{StaticResource RowLabel}" Text="GPU memory (all adapters)" />
-                                <TextBlock x:Name="GpuMemoryText" Grid.Column="1" Style="{StaticResource Mono}"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center" Text="—" />
-                            </Grid>
-                            <TextBlock x:Name="GpuUnavailableText" Style="{StaticResource Caption}"
-                                       Margin="0,2,0,4" Visibility="Collapsed"
-                                       Text="Some GPU readings are unavailable or still warming up. Counter availability depends on the GPU driver, Windows configuration and read permissions. Request tracking still works; no elevated repair is required to use Cotabby." />
-                        </StackPanel>
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Performance" />
+                    <Border Style="{StaticResource Section}" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Live" />
                     </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Cotabby GPU" />
+                            <TextBlock x:Name="GpuProcessText" Grid.Column="1" FontSize="15" Margin="16,0,0,0" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" Text="—" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Machine GPU" />
+                            <TextBlock x:Name="GpuDeviceText" Grid.Column="1" FontSize="15" Margin="16,0,0,0" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" Text="—" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="GPU memory, all adapters" />
+                            <TextBlock x:Name="GpuMemoryText" Grid.Column="1" FontSize="15" Margin="16,0,0,0" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" Text="—" />
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="GpuUnavailableText" Style="{StaticResource Caption}"
+                               Margin="0,4,0,0" Visibility="Collapsed"
+                               Text="Some GPU readings are unavailable or still warming up. It depends on the GPU driver and Windows settings. Suggestions still work." />
 
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Session suggestion statistics" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <CheckBox x:Name="SuggestionStatsToggle" Content="Count suggestion lifecycle events"
-                                      Checked="OnSuggestionStatsChanged" Unchecked="OnSuggestionStatsChanged" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
-                                       Text="Opt-in counters only. No text, model/app identifiers, timestamps or files. Counts reset when Cotabby exits. Accepted counts mean the inserter reported success, not independently verified host delivery." />
-                            <TextBlock x:Name="SuggestionStatsText" Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" />
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button Style="{StaticResource Btn}" Content="Refresh counts" Click="OnRefreshSuggestionStats" />
-                                <Button x:Name="SuggestionStatsClearButton" Style="{StaticResource Btn}"
-                                        Content="Clear statistics" Margin="8,0,0,0" Click="OnClearSuggestionStats" />
+                    <Border Style="{StaticResource Section}">
+                        <Grid>
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="Recent requests" />
+                            <Button x:Name="PerfClearButton" Style="{StaticResource LinkBtn}"
+                                    HorizontalAlignment="Right" Content="Clear" Click="OnClearPerformanceLog" />
+                        </Grid>
+                    </Border>
+                    <TextBlock x:Name="PerfEmptyText" Style="{StaticResource Caption}" FontSize="15" Margin="0,16,0,0"
+                               Text="Nothing recorded yet. Turn on Record request times in Privacy &amp; data." />
+                    <ItemsControl x:Name="PerfEntriesPanel" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource CardBorder}" BorderThickness="0,0,0,1" Padding="0,9">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock FontSize="14" Foreground="{DynamicResource TextSecondary}" Text="{Binding When}" />
+                                        <TextBlock Grid.Column="1" FontSize="14" Foreground="{DynamicResource TextSecondary}"
+                                                   Margin="16,0" Text="{Binding Model}" />
+                                        <TextBlock Grid.Column="2" FontSize="14" Text="{Binding Elapsed}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ======================== ADVANCED ======================== -->
+            <ScrollViewer x:Name="AdvancedPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Style="{StaticResource Page}">
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Advanced" />
+                    <Border Style="{StaticResource Section}" Margin="0,8,0,0">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Battery" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Do less on battery" />
+                                <TextBlock Style="{StaticResource RowDesc}" Text="On battery, wait twice as long and shorten suggestions one step. Below the level, hold new requests until charge recovers by five points or you plug in." />
                             </StackPanel>
-                        </StackPanel>
+                            <CheckBox x:Name="BatteryAwareToggle" Grid.Column="1" Style="{StaticResource Toggle}"
+                                      Checked="OnBatterySettingsChanged" Unchecked="OnBatterySettingsChanged" />
+                        </Grid>
                     </Border>
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Tracking" />
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <Grid Style="{StaticResource SettingRow}">
-                                <TextBlock Style="{StaticResource RowLabel}" Text="Enable Performance Tracking" />
-                                <CheckBox x:Name="PerfTrackToggle" Style="{StaticResource Toggle}"
-                                          HorizontalAlignment="Right"
-                                          Checked="OnPerfTrackChanged" Unchecked="OnPerfTrackChanged" />
-                            </Grid>
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,4"
-                                       Text="Record timestamp, model and generation time for successfully finished requests whose suggestion was shown. Keep the newest 200 entries locally; canceled, empty and never-shown requests are not recorded." />
-                        </StackPanel>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Pause below" />
+                                <TextBlock x:Name="BatteryPostureText" Style="{StaticResource RowDesc}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="BatteryThresholdSlider" Style="{StaticResource ModernSlider}" Width="190"
+                                        Minimum="5" Maximum="95" TickFrequency="5"
+                                        IsSnapToTickEnabled="True" ValueChanged="OnBatteryThresholdChanged" />
+                                <Button Style="{StaticResource Btn}" Content="Refresh" Margin="14,0,0,0"
+                                        Click="OnRefreshBatteryStatus" />
+                            </StackPanel>
+                        </Grid>
                     </Border>
 
-                    <TextBlock Style="{StaticResource CardHeader}" Text="Recent requests" />
-                    <Border Style="{StaticResource Card}" Padding="14,10">
-                        <StackPanel>
-                            <TextBlock x:Name="PerfEmptyText" Style="{StaticResource Caption}"
-                                       Text="No requests recorded yet." />
-                            <ItemsControl x:Name="PerfEntriesPanel">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid MinHeight="26">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center"
-                                                       Text="{Binding When}" />
-                                            <TextBlock Grid.Column="1" Style="{StaticResource Caption}"
-                                                       Margin="12,0" VerticalAlignment="Center"
-                                                       Text="{Binding Model}" />
-                                            <TextBlock Grid.Column="2" Style="{StaticResource Mono}"
-                                                       VerticalAlignment="Center" Text="{Binding Elapsed}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <Button x:Name="PerfClearButton" Style="{StaticResource Btn}"
-                                    Content="Clear" HorizontalAlignment="Left"
-                                    Margin="0,10,0,0" Click="OnClearPerformanceLog" />
-                        </StackPanel>
+                    <Border Style="{StaticResource Section}">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Files" />
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Settings" />
+                                <TextBlock x:Name="SettingsPathText" Style="{StaticResource Mono}" FontSize="13"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open" Click="OnOpenSettingsFile" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Models" />
+                                <TextBlock x:Name="ModelsPathText" Style="{StaticResource Mono}" FontSize="13"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open" Click="OnOpenModelsFolder" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowText}">
+                                <TextBlock Style="{StaticResource RowTitle}" Text="Log" />
+                                <TextBlock x:Name="LogPathText" Style="{StaticResource Mono}" FontSize="13"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource Btn}" Content="Open" Click="OnOpenLog" />
+                        </Grid>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ========================= ABOUT ========================= -->
             <ScrollViewer x:Name="AboutPane" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                <StackPanel Margin="28,22,28,28" MaxWidth="660" HorizontalAlignment="Left">
-                    <Border Style="{StaticResource Card}" Padding="18">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Border x:Name="AboutLogo" Width="40" Height="40" CornerRadius="9"
-                                        Background="{StaticResource AccentBrush}">
-                                    <TextBlock x:Name="AboutLogoFallback" Text="🐱"
-                                               FontFamily="Segoe UI Emoji" FontSize="19"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="Cotabby" FontSize="16" FontWeight="SemiBold" />
-                                    <TextBlock Style="{StaticResource Caption}"
-                                               Text="Local Windows AI Autocomplete" />
-                                </StackPanel>
-                            </StackPanel>
-                            <TextBlock x:Name="VersionText" Style="{StaticResource Caption}"
-                                       Margin="0,14,0,0" />
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
-                                       Text="Windows port of the open-source macOS app." />
-                            <TextBlock Margin="0,8,0,0" FontSize="12">
+                <StackPanel Style="{StaticResource Page}">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,24">
+                        <Border x:Name="AboutLogo" Width="56" Height="56" CornerRadius="28"
+                                Background="{StaticResource AccentBrush}">
+                            <TextBlock x:Name="AboutLogoFallback" Text="🐱"
+                                       FontFamily="Segoe UI Emoji" FontSize="26"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource PageTitle}" Margin="0" Text="Cotabby" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="15" Margin="0,2,0,0"
+                                       Text="Local autocomplete for every text box on Windows." />
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Style="{StaticResource Row}" BorderThickness="0,1,0,1">
+                        <Grid>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Version" />
+                            <TextBlock x:Name="VersionText" FontSize="15" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}" />
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Source" />
+                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="15">
+                                <Hyperlink NavigateUri="https://github.com/pupontech/cotabby-windows"
+                                           RequestNavigate="OnOpenLink"
+                                           Foreground="{StaticResource AccentBrush}"
+                                           TextDecorations="None">pupontech/cotabby-windows</Hyperlink>
+                            </TextBlock>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource Row}">
+                        <Grid>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="Based on" />
+                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="15">
                                 <Hyperlink NavigateUri="https://github.com/FuJacob/cotabby"
                                            RequestNavigate="OnOpenLink"
                                            Foreground="{StaticResource AccentBrush}"
-                                           TextDecorations="None">GitHub Repository</Hyperlink>
+                                           TextDecorations="None">Cotabby for macOS</Hyperlink>
                             </TextBlock>
-                            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
-                                       Text="GNU AGPL v3.0" />
-                        </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Style="{StaticResource LastRow}">
+                        <Grid>
+                            <TextBlock Style="{StaticResource RowTitle}" Text="License" />
+                            <TextBlock FontSize="15" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextSecondary}" Text="GNU AGPL v3.0" />
+                        </Grid>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
