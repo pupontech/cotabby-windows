@@ -18,6 +18,8 @@
 
 ---
 
+**Works alone or with Retype.** Cotabby fixes typos & switches the Hebrew / English layout by itself. If you also run [Retype](https://github.com/pupontech/retype), Cotabby leaves both jobs to it & only shows suggestions, so no word is fixed twice. Retype fixes while you keep typing. Cotabby alone fixes after the space & can miss a word if you don't pause.
+
 ## What It Does
 
 Cotabby brings AI autocomplete to almost any text field on your PC. As you type, a gray suggestion appears right after your cursor. Press `Tab` to take it one word at a time, or just keep typing and it gets out of the way.
