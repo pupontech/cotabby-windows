@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2 (2026-12-22)
+
+### Fixed
+
+- Short words typed in the wrong keyboard layout just before a switched word are now switched
+  with it. Typing `fi akuo ` on the English layout gives `כן שלום `; before, `fi` stayed. This
+  covers up to two words of three letters or fewer, and only when the engine rates them as real
+  words in the other language.
+
 ## 0.9.1 (2026-12-22)
 
 ### Added

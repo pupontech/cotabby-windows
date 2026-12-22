@@ -86,6 +86,30 @@ public sealed class RetypeCorrectionAdvisorTests(NativeRetypeFixture fixture) : 
         Assert.Equal(TypoGateAction.Proceed, Advise("the nueral ", settings).Decision.Action);
     }
 
+    /// <summary>"fi" and "tbh" could be English, so they are only switched along with the word after them.</summary>
+    [Theory]
+    [InlineData("us", "fi akuo ", "fi akuo ", "כן שלום ")]
+    [InlineData("us", "tbh kt akuo ", "tbh kt akuo ", "אני לא שלום ")]
+    [InlineData("il", "מם יקךךם ", "מם יקךךם ", "no hello ")]
+    [InlineData("us", "we say akuo ", "akuo ", "שלום ")]
+    [InlineData("us", "fi  akuo ", "akuo ", "שלום ")]
+    [InlineData("us", "fi\nakuo ", "akuo ", "שלום ")]
+    public void ShortWordsBeforeASwitchedWord_AreSwitchedWithIt(string layout, string text, string replaced, string with)
+    {
+        var advice = new RetypeCorrectionAdvisor(fixture.Engine, new FakeLayouts(layout)).Advise(text, With());
+        Assert.Equal(TypoGateAction.ApplyCorrection, advice.Decision.Action);
+        Assert.Equal(replaced.Length, advice.Replacement!.Value.DeletingUtf16Count);
+        Assert.Equal(with, advice.Replacement!.Value.ReplacementText);
+    }
+
+    [Fact]
+    public void ShortWords_AreNotSwitchedWithoutAWrongLayoutWordAfterThem()
+    {
+        var advisor = new RetypeCorrectionAdvisor(fixture.Engine, new FakeLayouts("us"));
+        Assert.Equal(TypoGateAction.Proceed, advisor.Advise("fi ", With()).Decision.Action);
+        Assert.Equal(TypoGateAction.Proceed, advisor.Advise("fi hello ", With()).Decision.Action);
+    }
+
     [Theory]
     [InlineData("did you recieve ")]
     [InlineData("the nueral ")]

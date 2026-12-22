@@ -61,6 +61,10 @@ public sealed class RetypeCorrectionAdvisor(
             allowSwitch = false;
         }
         if (!allowSwitch && !allowTypos) return RetypeAdvice.Proceed;
+        // A short word is too ambiguous to switch by itself. Once the word after it is switched,
+        // the engine says whether it was typed in the wrong layout as well.
+        IReadOnlyList<string> shortWords =
+            allowSwitch && activeLayout is not null ? ShortWordsBefore(precedingText, wordStart) : [];
 
         var decision = engine.Evaluate(new RetypeEvaluationRequest
         {
@@ -73,10 +77,21 @@ public sealed class RetypeCorrectionAdvisor(
             AllowTypoCorrection = allowTypos,
             AllowContextAndSpaceFixes = allowTypos && trailingSpace,
             AllowLayoutSwitch = allowSwitch,
+            PrevAmbigWords = [.. shortWords.Select(word => new RetypeAmbigWord(word, activeLayout!))],
         });
 
         if (decision.Action == RetypeAction.Switch && decision.ToText.Length > 0)
         {
+            int earlier = Math.Min(decision.BackCorrectWords.Count, shortWords.Count);
+            if (earlier > 0)
+            {
+                var withEarlier = Plan(
+                    TypoGateDecision.ApplyCorrection(
+                        string.Join(' ', shortWords.TakeLast(earlier).Append(current.Word)),
+                        string.Join(' ', decision.BackCorrectWords.TakeLast(earlier).Append(decision.ToText))),
+                    precedingText, decision.ToLayout);
+                if (withEarlier.Replacement is not null) return withEarlier;
+            }
             return Plan(
                 TypoGateDecision.ApplyCorrection(current.Word, decision.ToText), precedingText, decision.ToLayout);
         }
@@ -103,6 +118,22 @@ public sealed class RetypeCorrectionAdvisor(
             requiresTrailingSpace: decision.Action == TypoGateAction.ApplyCorrection) is { } replacement
             ? new RetypeAdvice(decision, replacement, switchToLayout)
             : RetypeAdvice.Proceed;
+
+    /// <summary>Up to two words of at most three letters, each followed by one space, ending at <paramref name="wordStart"/>.</summary>
+    internal static IReadOnlyList<string> ShortWordsBefore(string precedingText, int wordStart)
+    {
+        var words = new List<string>(2);
+        int end = wordStart;
+        while (words.Count < 2 && end >= 2 && precedingText[end - 1] == ' ')
+        {
+            int start = end - 1;
+            while (start > 0 && !char.IsWhiteSpace(precedingText[start - 1])) start--;
+            if (end - 1 - start is 0 or > 3) break;
+            words.Insert(0, precedingText[start..(end - 1)]);
+            end = start;
+        }
+        return words;
+    }
 
     internal static (string? PrevWord, IReadOnlyList<string> PrevContext) ExtractContext(
         string precedingText, int wordStart)
