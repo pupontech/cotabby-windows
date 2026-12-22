@@ -140,6 +140,9 @@ public sealed partial class SuggestionCoordinator : IAsyncDisposable
     private bool _publishAwaitsChange;
     private long _keySequence;
 
+    /// <summary>Keys the hook passed to the host that the UI context has not counted in <see cref="_keySequence"/> yet.</summary>
+    private int _keysOnTheirWay;
+
     // The field whose screen text was read at least once, and the key count when changed screen
     // text last asked for a new suggestion there. Both are touched on the UI context only.
     private string? _screenReadIdentity;
@@ -187,7 +190,7 @@ public sealed partial class SuggestionCoordinator : IAsyncDisposable
         _keyboardLayout = keyboardLayout;
         _clipboard = clipboard is null ? null : new ClipboardContextSource(clipboard, _clock);
         _anchors = new SuggestionAnchorCache(_clock);
-        _handleEvent = state => HandleEvent((KeyboardEvent)state!);
+        _handleEvent = state => HandleArrivedEvent((KeyboardEvent)state!);
     }
 
     public SuggestionMetrics Metrics { get; } = new();

@@ -6,6 +6,7 @@ using Cotabby.App.Settings;
 using Cotabby.App.UI;
 using Cotabby.App.UI.Controls;
 using Cotabby.App.UI.Settings.Panes;
+using Cotabby.Core.Correction;
 using Cotabby.Core.Models;
 using Cotabby.Core.Suggestions;
 using Cotabby.Inference;
@@ -27,6 +28,8 @@ public sealed class TrayController : IDisposable
     private readonly MenuItem _wordCountItem = new() { IsEnabled = false };
     private readonly MenuItem _enabledItem = new() { Header = "Enabled", IsCheckable = true };
     private readonly MenuItem _typoItem = new() { Header = "Typo correction", IsCheckable = true };
+    private readonly MenuItem _layoutItem = new() { Header = "Hebrew / English switching", IsCheckable = true };
+    private readonly MenuItem _retypeAppItem = new() { Header = RetypeAppPresence.Note, IsEnabled = false };
     private readonly MenuItem _completionsItem = new() { Header = "Writing completions", IsCheckable = true };
     private readonly MenuItem _pauseMenu = new() { Header = "Pause" };
     private readonly MenuItem _resumeItem = new() { Header = "Resume" };
@@ -52,12 +55,8 @@ public sealed class TrayController : IDisposable
         _tray.ForceCreate();
 
         _enabledItem.Click += (_, _) => host.Update(s => s.Enabled = _enabledItem.IsChecked);
-        _typoItem.Click += (_, _) => host.Update(s =>
-        {
-            s.SuppressCompletionsOnTypo = _typoItem.IsChecked;
-            // Turning it on has to turn the engine on too. Turning it off leaves layout switching alone.
-            if (_typoItem.IsChecked) s.RetypeEnabled = true;
-        });
+        _typoItem.Click += (_, _) => host.Update(s => s.Corrections = s.Corrections.WithTypos(_typoItem.IsChecked));
+        _layoutItem.Click += (_, _) => host.Update(s => s.Corrections = s.Corrections.WithLayouts(_layoutItem.IsChecked));
         _completionsItem.Click += (_, _) => host.Update(s => s.CompletionsEnabled = _completionsItem.IsChecked);
         _resumeItem.Click += (_, _) => host.Update(s => s.Pause = null);
         foreach (var duration in Enum.GetValues<PauseDuration>())
@@ -112,7 +111,8 @@ public sealed class TrayController : IDisposable
         foreach (var item in new Control[]
                  {
                      _statusItem, _wordCountItem, new Separator(),
-                     _enabledItem, _typoItem, _completionsItem, _pauseMenu, _resumeItem, _contextSeparator,
+                     _enabledItem, _typoItem, _layoutItem, _retypeAppItem, _completionsItem, _pauseMenu, _resumeItem,
+                     _contextSeparator,
                      _clipboardItem, _screenItem, _engineSeparator,
                      _engineMenu, _modelMenu, _lengthMenu, new Separator(),
                      settingsItem, welcomeItem, reportItem, new Separator(),
@@ -155,8 +155,14 @@ public sealed class TrayController : IDisposable
         _wordCountItem.Visibility = Ui.Shown(settings.ShowTrayWordCount && words > 0);
 
         _enabledItem.IsChecked = settings.Enabled;
-        _typoItem.IsChecked = settings.RetypeEnabled && settings.SuppressCompletionsOnTypo;
-        _typoItem.IsEnabled = settings.Enabled;
+        // While Retype corrects, these show what Cotabby does, not the saved choice, which stays as it is.
+        bool retypeApp = _host.RetypeApp.IsRunning;
+        var corrections = settings.Corrections;
+        _typoItem.IsChecked = !retypeApp && corrections.FixesTypos;
+        _typoItem.IsEnabled = settings.Enabled && !retypeApp;
+        _layoutItem.IsChecked = !retypeApp && corrections.SwitchesLayouts;
+        _layoutItem.IsEnabled = settings.Enabled && !retypeApp;
+        _retypeAppItem.Visibility = Ui.Shown(retypeApp);
         _completionsItem.IsChecked = completions;
         _completionsItem.IsEnabled = settings.Enabled;
         _pauseMenu.Visibility = Ui.Shown(settings.Enabled && !paused);

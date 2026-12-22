@@ -80,8 +80,21 @@ public sealed partial class SuggestionCoordinator
             return;
         }
 
-        if (SynchronizationContext.Current == _ui) HandleEvent(ev);
+        if (ev.Kind != KeyKind.Other) Interlocked.Increment(ref _keysOnTheirWay);
+        if (SynchronizationContext.Current == _ui) HandleArrivedEvent(ev);
         else _ui.Post(_handleEvent, ev);
+    }
+
+    private void HandleArrivedEvent(KeyboardEvent ev)
+    {
+        try
+        {
+            HandleEvent(ev);
+        }
+        finally
+        {
+            if (ev.Kind != KeyKind.Other) Interlocked.Decrement(ref _keysOnTheirWay);
+        }
     }
 
     // Kept out of OnKeyEvent so its locals are not captured, which would allocate on every hook callback.
@@ -124,6 +137,8 @@ public sealed partial class SuggestionCoordinator
         }
 
         TrackForHostPublish(ev);
+        // Enter often sends a message, and the next one may open with the same typo.
+        if (ev.Kind == KeyKind.Enter) _lastAutoFixedText = null;
         if (HoldsForComposition(ev))
         {
             _logger.LogDebug("Key held for the input method (language {Language}, composing {Composing}).", _ime.LanguageId, _ime.IsComposing);

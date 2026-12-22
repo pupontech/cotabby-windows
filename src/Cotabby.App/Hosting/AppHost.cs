@@ -80,6 +80,9 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>False when Windows has no OCR language for the user's languages, so screen context cannot run.</summary>
     public bool ScreenContextAvailable { get; }
 
+    /// <summary>Whether the separate Retype app runs, which then does the typo fixes and layout switches.</summary>
+    public RetypeAppPresence RetypeApp { get; } = new(new RetypeAppProbe());
+
     public SuggestionCoordinator Coordinator { get; }
     public LlamaRuntimeManager Runtime { get; }
     public ModelDownloader Downloader { get; }
@@ -219,7 +222,9 @@ public sealed class AppHost : IAsyncDisposable
         // Checks the words a completion would produce. What the user types is only corrected by retype.
         var completionSpelling = new TypoCorrectionAdvisor(
             _spelling, new SpellingLanguageResolver(), new WindowsSpellChecker(_spelling));
-        var retypeAdvisor = new RetypeCorrectionAdvisor(_retypeEngine, _keyboardLayout);
+        var retypeAdvisor = new RetypeCorrectionAdvisor(_retypeEngine, _keyboardLayout, RetypeApp);
+        // Typing is what notices Retype starting or exiting, so open windows and the tray follow it.
+        RetypeApp.Changed += () => _ui.Post(_ => SettingsApplied?.Invoke(), null);
         Coordinator = new SuggestionCoordinator(
             _hook, focus, historyAwareEngine, overlay, inserter, new SuggestionWorkController(TimeSpan.Zero),
             loggers.CreateLogger<SuggestionCoordinator>(), ui,
@@ -297,9 +302,7 @@ public sealed class AppHost : IAsyncDisposable
         if (Settings.Pause?.StatusText(DateTimeOffset.Now) is { } paused) return (false, paused);
         if (!Settings.CompletionsEnabled)
         {
-            return Settings.RetypeEnabled && Settings.SuppressCompletionsOnTypo
-                ? (true, "Typo correction only")
-                : (false, "Autocomplete and typo correction are off");
+            return Settings.Corrections.StatusWithoutCompletions(RetypeApp.IsRunning);
         }
         if (Settings.Engine == EngineKind.Endpoint)
         {

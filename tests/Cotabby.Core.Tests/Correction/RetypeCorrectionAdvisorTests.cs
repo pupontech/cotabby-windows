@@ -1,20 +1,13 @@
 using Cotabby.Core.Correction;
-using Cotabby.Core.Input;
 using Cotabby.Core.Spelling;
 using Cotabby.Core.Suggestions;
+using Cotabby.Core.Tests.Suggestions;
 
 namespace Cotabby.Core.Tests.Correction;
 
 /// <summary>What the advisor does with the real engine's answers, and with the words it leaves alone.</summary>
 public sealed class RetypeCorrectionAdvisorTests(NativeRetypeFixture fixture) : IClassFixture<NativeRetypeFixture>
 {
-    private sealed class Installed(params string[] codes) : IKeyboardLayoutService
-    {
-        public string? GetActiveLayoutCode() => null;
-        public IReadOnlyList<string> GetInstalledLayoutCodes() => codes;
-        public bool SwitchLayout(string targetLayoutCode) => true;
-    }
-
     private static SuggestionSettings With(bool offer = true, bool autoFix = true) => SuggestionSettings.Default with
     {
         AutoSwitchKeyboardLayout = true,
@@ -22,29 +15,7 @@ public sealed class RetypeCorrectionAdvisorTests(NativeRetypeFixture fixture) : 
     };
 
     private RetypeAdvice Advise(string text, SuggestionSettings? settings = null) =>
-        new RetypeCorrectionAdvisor(fixture.Engine, new Installed("us", "il")).Advise(text, settings ?? With());
-
-    [Theory]
-    [InlineData("recieve", "receive")]
-    [InlineData("definately", "definitely")]
-    [InlineData("becuase", "because")]
-    [InlineData("tomorow", "tomorrow")]
-    [InlineData("seperate", "separate")]
-    [InlineData("thier", "their")]
-    [InlineData("Wierd", "Weird")]
-    public void CommonMisspelling_IsFixed(string typed, string expected)
-    {
-        var advice = Advise($"i think that {typed} ");
-        Assert.Equal(TypoGateAction.ApplyCorrection, advice.Decision.Action);
-        Assert.Equal(expected + " ", advice.Replacement!.Value.ReplacementText);
-    }
-
-    [Theory]
-    [InlineData("RECIEVE")]
-    [InlineData("reCieve")]
-    [InlineData("Ture")]
-    public void CommonMisspelling_IsLeftAloneInOtherCasing(string typed) =>
-        Assert.Equal(TypoGateAction.Proceed, Advise($"i think that {typed} ").Decision.Action);
+        new RetypeCorrectionAdvisor(fixture.Engine, new FakeLayouts()).Advise(text, settings ?? With());
 
     /// <summary>Words the dictionary corrector rewrote in the first 0.9.0 build: "Rubinit" became "Subunit", "dhcp" "shop".</summary>
     [Theory]
@@ -108,10 +79,45 @@ public sealed class RetypeCorrectionAdvisorTests(NativeRetypeFixture fixture) : 
     }
 
     [Fact]
+    public void LayoutSwitching_WorksWithTypoCorrectionOff()
+    {
+        var settings = With() with { Typos = new TypoGateSettings(false, false, false) };
+        Assert.Equal("il", Advise("akuo ", settings).SwitchToLayout);
+        Assert.Equal(TypoGateAction.Proceed, Advise("the nueral ", settings).Decision.Action);
+    }
+
+    [Theory]
+    [InlineData("did you recieve ")]
+    [InlineData("the nueral ")]
+    [InlineData("where ware you ")]
+    [InlineData("akuo ")]
+    public void NothingIsFixedOrSwitched_WhileTheRetypeAppRuns(string text)
+    {
+        var clock = new ManualClock();
+        var app = new FakeRetypeApp { Running = true };
+        var advisor = new RetypeCorrectionAdvisor(fixture.Engine, new FakeLayouts(), new RetypeAppPresence(app, clock));
+        Assert.Equal(RetypeAdvice.Proceed, advisor.Advise(text, With()));
+
+        app.Running = false;
+        clock.Advance(RetypeAppPresence.RecheckAfter);
+        Assert.Equal(TypoGateAction.ApplyCorrection, advisor.Advise(text, With()).Decision.Action);
+    }
+
+    [Fact]
+    public void TheRetypeAppIsNotLookedFor_WithoutACommittedWord()
+    {
+        var app = new FakeRetypeApp();
+        var advisor = new RetypeCorrectionAdvisor(fixture.Engine, new FakeLayouts(), new RetypeAppPresence(app));
+        advisor.Advise("did you recie", With());
+        advisor.Advise("did you recieve ", With() with { RetypeEnabled = false });
+        Assert.Equal(0, app.Checks);
+    }
+
+    [Fact]
     public void NothingIsFixed_UntilTheEngineHasLoaded()
     {
         using var cold = new NativeRetypeEngine();
-        var advice = new RetypeCorrectionAdvisor(cold, new Installed("us")).Advise("did you recieve ", With());
+        var advice = new RetypeCorrectionAdvisor(cold, new FakeLayouts(null, "us")).Advise("did you recieve ", With());
         Assert.Equal(TypoGateAction.Proceed, advice.Decision.Action);
     }
 }

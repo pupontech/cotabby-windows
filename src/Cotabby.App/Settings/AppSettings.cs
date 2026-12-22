@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Cotabby.Core.Correction;
 using Cotabby.Core.Emoji;
 using Cotabby.Core.History;
 using Cotabby.Core.Input;
@@ -69,12 +70,21 @@ public sealed class AppSettings
     public bool AddSpaceAfterAccept { get; set; }
     public AcceptanceGranularity AcceptanceMode { get; set; }
 
-    // Corrections (Rust retype v0.3.4 + dictionary fallback)
+    // Corrections (Rust retype v0.3.4)
     public bool RetypeEnabled { get; set; } = true;
     public bool AutoSwitchKeyboardLayout { get; set; } = true;
     public bool SuppressCompletionsOnTypo { get; set; } = true;
     public bool OfferTypoCorrections { get; set; } = true;
     public bool AutoFixTypos { get; set; } = true;
+
+    /// <summary>The correction features as the tray switches them.</summary>
+    [JsonIgnore]
+    public CorrectionSwitches Corrections
+    {
+        get => new(RetypeEnabled, SuppressCompletionsOnTypo, AutoSwitchKeyboardLayout);
+        set => (RetypeEnabled, SuppressCompletionsOnTypo, AutoSwitchKeyboardLayout) = value;
+    }
+
     public List<string> SpellingDictionaries { get; set; } = [.. SpellingDictionaryCatalog.DefaultEnabledCodes];
 
     // Context

@@ -30,23 +30,6 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
 
     public RustRetypeIntegrationTests(NativeRetypeFixture fixture) => _engine = fixture.Engine;
 
-    private sealed class FakeLayoutService(string active = "us", params string[] installed) : IKeyboardLayoutService
-    {
-        public string Active { get; set; } = active;
-        public List<string> Switches { get; } = [];
-        private readonly IReadOnlyList<string> _installed = installed.Length > 0 ? installed : ["us", "il"];
-
-        public string? GetActiveLayoutCode() => Active;
-        public IReadOnlyList<string> GetInstalledLayoutCodes() => _installed;
-
-        public bool SwitchLayout(string targetLayoutCode)
-        {
-            Switches.Add(targetLayoutCode);
-            Active = targetLayoutCode;
-            return true;
-        }
-    }
-
     [Theory]
     [InlineData("I teh ", "the ")]
     [InlineData("this wroks ", "works ")]
@@ -58,7 +41,7 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
     [InlineData("I am createing ", "creating ")]
     public void NativeRustEngine_FixesTyposWithAutoFixEnabled(string preceding, string expectedReplacement)
     {
-        var advisor = new RetypeCorrectionAdvisor(_engine, new FakeLayoutService("us", "us"));
+        var advisor = new RetypeCorrectionAdvisor(_engine, new FakeLayouts("us", "us"));
         var settings = SuggestionSettings.Default with
         {
             RetypeEnabled = true,
@@ -75,7 +58,7 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
     [Fact]
     public void NativeRustEngine_FixesContextualAndSpaceShiftTyposAcrossTwoWords()
     {
-        var advisor = new RetypeCorrectionAdvisor(_engine, new FakeLayoutService("us", "us"));
+        var advisor = new RetypeCorrectionAdvisor(_engine, new FakeLayouts("us", "us"));
         var settings = SuggestionSettings.Default with
         {
             RetypeEnabled = true,
@@ -96,7 +79,7 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
     [Fact]
     public void NativeRustEngine_DetectsEnglishToHebrewLayoutSwitch()
     {
-        var layouts = new FakeLayoutService("us", "us", "il");
+        var layouts = new FakeLayouts("us", "us", "il");
         var advisor = new RetypeCorrectionAdvisor(_engine, layouts);
         var settings = SuggestionSettings.Default with
         {
@@ -120,7 +103,7 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
     [InlineData("call camelCase ")]
     public void NativeRustEngine_HasZeroFalsePositivesOnRealWordsAndCode(string preceding)
     {
-        var advisor = new RetypeCorrectionAdvisor(_engine, new FakeLayoutService("us", "us"));
+        var advisor = new RetypeCorrectionAdvisor(_engine, new FakeLayouts("us", "us"));
         var settings = SuggestionSettings.Default with
         {
             RetypeEnabled = true,
@@ -135,7 +118,7 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
     [Fact]
     public async Task Coordinator_AutoFixesTyposAndPreservesFastTypingWithoutInvokingLlmWhenCompletionsOff()
     {
-        var layouts = new FakeLayoutService("us", "us", "il");
+        var layouts = new FakeLayouts("us", "us", "il");
         await using var harness = new RetypeCoordinatorHarness(_engine, layouts);
         harness.Coordinator.Settings = SuggestionSettings.Default with
         {
@@ -159,7 +142,7 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
     [Fact]
     public async Task Coordinator_NeverFixesInCredentialFields()
     {
-        var layouts = new FakeLayoutService("us", "us", "il");
+        var layouts = new FakeLayouts("us", "us", "il");
         await using var harness = new RetypeCoordinatorHarness(_engine, layouts);
         harness.Coordinator.Settings = SuggestionSettings.Default with
         {

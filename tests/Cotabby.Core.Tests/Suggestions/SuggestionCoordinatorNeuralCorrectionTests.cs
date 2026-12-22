@@ -10,21 +10,30 @@ namespace Cotabby.Core.Tests.Suggestions;
 /// <summary>The coordinator with the real retype engine, wired as the app wires it.</summary>
 public sealed class SuggestionCoordinatorNeuralCorrectionTests : CoordinatorHarness, IClassFixture<NativeRetypeFixture>
 {
-    private readonly RecordingLayouts _layouts;
+    private readonly FakeLayouts _layouts;
+    private readonly FakeRetypeApp _retypeApp;
+    private readonly ManualClock _retypeClock;
 
     // A dictionary that knows only these words, so anything it still corrected would show.
     private static TypoCorrectionAdvisor CompletionSpelling() => new(
         TestCorrector.Loaded((SpellingDictionaryLanguage.English, "the 1000\nhello 900\nworld 800\nagain 700\nchair 600\n")),
         TestCorrector.Languages);
 
-    public SuggestionCoordinatorNeuralCorrectionTests(NativeRetypeFixture fixture) : this(fixture, new RecordingLayouts())
+    public SuggestionCoordinatorNeuralCorrectionTests(NativeRetypeFixture fixture)
+        : this(fixture, new FakeLayouts(), new FakeRetypeApp(), new ManualClock())
     {
     }
 
-    private SuggestionCoordinatorNeuralCorrectionTests(NativeRetypeFixture fixture, RecordingLayouts layouts)
-        : base(CompletionSpelling(), retype: new RetypeCorrectionAdvisor(fixture.Engine, layouts), keyboardLayout: layouts)
+    private SuggestionCoordinatorNeuralCorrectionTests(
+        NativeRetypeFixture fixture, FakeLayouts layouts, FakeRetypeApp retypeApp, ManualClock retypeClock)
+        : base(
+            CompletionSpelling(),
+            retype: new RetypeCorrectionAdvisor(fixture.Engine, layouts, new RetypeAppPresence(retypeApp, retypeClock)),
+            keyboardLayout: layouts)
     {
         _layouts = layouts;
+        _retypeApp = retypeApp;
+        _retypeClock = retypeClock;
         Coordinator.Settings = Automatic;
     }
 
@@ -37,19 +46,6 @@ public sealed class SuggestionCoordinatorNeuralCorrectionTests : CoordinatorHarn
     {
         Typos = new TypoGateSettings(SuppressCompletionsOnTypo: true, OfferTypoCorrections: true, AutomaticallyFixTypos: false),
     };
-
-    private sealed class RecordingLayouts : IKeyboardLayoutService
-    {
-        public List<string> Switches { get; } = [];
-        public string? GetActiveLayoutCode() => null;
-        public IReadOnlyList<string> GetInstalledLayoutCodes() => ["us", "il"];
-
-        public bool SwitchLayout(string targetLayoutCode)
-        {
-            Switches.Add(targetLayoutCode);
-            return true;
-        }
-    }
 
     [Fact]
     public async Task NeuralTypo_IsOfferedAndAcceptedAsOneReplacement()
@@ -155,6 +151,168 @@ public sealed class SuggestionCoordinatorNeuralCorrectionTests : CoordinatorHarn
         await Settled();
         Assert.Equal("akuo ", Focus.Current!.Text);
         Assert.Empty(_layouts.Switches);
+    }
+
+    [Fact]
+    public async Task KeysTypedDuringALayoutSwitch_WaitUntilTheWindowReportsTheNewLayout()
+    {
+        Coordinator.Settings = Automatic with { AutoSwitchKeyboardLayout = true };
+        _layouts.FollowsRequests = false;
+        // The first read of the layout after the request finds the old one, and only a later one the new.
+        int reads = 0;
+        string? seenWhileWaiting = null;
+        bool heldWhileWaiting = false;
+        _layouts.BeforeRead = () =>
+        {
+            if (_layouts.Switches.IsEmpty || ++reads < 4) return;
+            seenWhileWaiting ??= Focus.Current!.Text;
+            heldWhileWaiting = Hook.IsHolding;
+            _layouts.Active = "il";
+        };
+        string? layoutAtFirstKey = "none";
+        Focus.BeforeReplace = () =>
+        {
+            Type("ab");
+            var host = Hook.HostReceives!;
+            Hook.HostReceives = ev =>
+            {
+                if (layoutAtFirstKey == "none") layoutAtFirstKey = _layouts.Active;
+                host(ev);
+            };
+        };
+        Type("akuo ");
+        await Eventually(() => Focus.Current!.Text == "שלום ab", "the held keys follow the fix");
+        Assert.Equal("שלום ", seenWhileWaiting);
+        Assert.True(heldWhileWaiting);
+        Assert.Equal("il", layoutAtFirstKey);
+    }
+
+    [Fact]
+    public async Task KeysTypedDuringALayoutSwitch_AreLetGoWhenTheLayoutNeverFollows()
+    {
+        Coordinator.Settings = Automatic with { AutoSwitchKeyboardLayout = true };
+        _layouts.FollowsRequests = false;
+        Focus.BeforeReplace = () => Type("ab");
+        Type("akuo ");
+        await Eventually(() => !_layouts.Switches.IsEmpty, "the switch is asked for");
+        var wait = System.Diagnostics.Stopwatch.StartNew();
+        await Eventually(() => Focus.Current!.Text == "שלום ab", "the held keys are let go");
+        // The hold's own limit is a second.
+        Assert.InRange(wait.ElapsedMilliseconds, 200, 900);
+        Assert.Null(_layouts.Active);
+    }
+
+    [Fact]
+    public async Task LayoutStays_WhenAnotherWindowCameToTheFrontDuringTheEdit()
+    {
+        Coordinator.Settings = Automatic with { AutoSwitchKeyboardLayout = true };
+        Focus.BeforeReplace = () =>
+        {
+            Type("ab");
+            _layouts.Foreground = 2;
+        };
+        Type("akuo ");
+        await Eventually(() => Focus.Current!.Text == "שלום ab", "the word is replaced and the keys let go");
+        Assert.Empty(_layouts.Switches);
+    }
+
+    [Fact]
+    public async Task AutoFix_IsSkippedForAKeyThatReachedTheAppButIsNotCountedYet()
+    {
+        using var gate = new ManualResetEventSlim();
+        var host = Hook.HostReceives!;
+        // The app has the space, and gets the next key without showing it yet.
+        bool typedOn = false;
+        Focus.AfterSnapshot = field =>
+        {
+            if (typedOn || field?.Text != "I thik ") return;
+            typedOn = true;
+            Hook.HostReceives = _ => { };
+            BlockUi(gate);
+            Type("x");
+        };
+        Type("I thik ");
+        await Eventually(() => typedOn, "the next key is typed");
+        await Task.Delay(100);
+        string whileUncounted = Focus.Current!.Text;
+        Focus.Append("x");
+        Hook.HostReceives = host;
+        gate.Set();
+        await Settled();
+        Assert.Equal("I thik ", whileUncounted);
+        Assert.Equal("I thik x", Focus.Current!.Text);
+    }
+
+    [Fact]
+    public async Task SameTypoAtTheStartOfTheNextMessage_IsFixedAgain()
+    {
+        Type("teh ");
+        await Eventually(() => Focus.Current!.Text == "the ", "the first typo is fixed");
+        await Settled();
+        Hook.Hit(Keys.Special(KeyKind.Enter));
+        Focus.Replace(Fields.Text(""));
+        Type("teh ");
+        await Eventually(() => Focus.Current!.Text == "the ", "the same typo is fixed in the next message");
+    }
+
+    [Theory]
+    [InlineData("untill ", "until ")]
+    [InlineData("adress ", "address ")]
+    public async Task TypingOnAfterAFixThatChangedTheLength_DoesNotWaitForTextThatNeverComes(string typed, string expected)
+    {
+        // The key is held behind the edit, and the app does not show it right away.
+        Focus.BeforeReplace = () =>
+        {
+            Hook.HostReceives = _ => { };
+            Type("a");
+        };
+        Type(typed);
+        await Eventually(() => Focus.Current!.Text == expected, "the typo is fixed");
+        await HoldEnded();
+        await KeysHandled();
+        int before = Focus.Refreshes;
+        await Eventually(() => Focus.Refreshes >= before + 3, "the request waits while the key does not show");
+        Focus.Append("a");
+        int shown = Focus.Refreshes;
+        await Eventually(() => Engine.Requests.Any(request => request.Prefix == expected + "a"), "the request sees the key");
+        Assert.InRange(Focus.Refreshes - shown, 0, 5);
+    }
+
+    [Fact]
+    public async Task WhileTheRetypeAppRuns_TyposStayAndCompletionsContinue()
+    {
+        Coordinator.Settings = Automatic with { AutoSwitchKeyboardLayout = true };
+        _retypeApp.Running = true;
+        Type("the nueral ");
+        await Shown("world again");
+        await Settled();
+        Assert.Equal("the nueral ", Focus.Current!.Text);
+        Assert.False(Overlay.ShowsCorrection);
+
+        Focus.Replace(Fields.Text("akuo"));
+        Type(" ");
+        await Settled();
+        Assert.Equal("akuo ", Focus.Current!.Text);
+        Assert.Empty(_layouts.Switches);
+
+        _retypeApp.Running = false;
+        _retypeClock.Advance(RetypeAppPresence.RecheckAfter);
+        Focus.Replace(Fields.Text("the nueral"));
+        Type(" ");
+        await Eventually(() => Focus.Current!.Text == "the neural ", "Cotabby corrects again once Retype is gone");
+    }
+
+    [Fact]
+    public async Task OfferedFix_IsNotAppliedOnceTheRetypeAppStarted()
+    {
+        Coordinator.Settings = Offering;
+        Type("the nueral ");
+        await Shown("neural");
+        _retypeApp.Running = true;
+        _retypeClock.Advance(RetypeAppPresence.RecheckAfter);
+        Hook.Hit(Keys.Tab());
+        await HoldEnded();
+        await Eventually(() => Focus.Current!.Text == "the nueral \t", "the key goes to the app instead");
     }
 
     [Fact]

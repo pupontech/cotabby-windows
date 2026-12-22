@@ -432,6 +432,8 @@ mod tests {
         let det = load_detector();
         for (ctx, input, expected) in [
             (vec!["I"], "teh", "the"),
+            (vec!["I"], "definately", "definitely"),
+            (vec!["I"], "recieve", "receive"),
             (vec!["this"], "wroks", "works"),
             (vec!["I"], "thik", "think"),
             (vec!["the"], "nueral", "neural"),
@@ -446,6 +448,25 @@ mod tests {
             let res = evaluate(&det, &req);
             assert_eq!(res.action, "typo", "expected typo fix for {input}");
             assert_eq!(res.to_text, expected, "wrong fix for {input}");
+        }
+    }
+
+    #[test]
+    fn fixes_common_misspellings_only_in_lower_and_title_case() {
+        let det = load_detector();
+        for (input, expected) in [
+            ("recieve", "receive"),
+            ("Recieve", "Receive"),
+            ("recieve,", "receive,"),
+            ("ture", "true"),
+            ("thse", "these"),
+        ] {
+            let res = evaluate(&det, &base_req(input));
+            assert_eq!(res.to_text, expected, "wrong fix for {input}");
+        }
+        for input in ["RECIEVE", "reCieve", "Ture"] {
+            let res = evaluate(&det, &base_req(input));
+            assert_eq!(res.action, "none", "changed {input}: {res:?}");
         }
     }
 

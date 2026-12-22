@@ -13,8 +13,8 @@ public sealed class WindowsKeyboardLayoutService : IKeyboardLayoutService
     private const ushort LangEnglish = 0x09;
     private const ushort LangHebrew = 0x0D;
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll", EntryPoint = "GetForegroundWindow")]
+    private static extern IntPtr ForegroundWindow();
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
@@ -42,7 +42,7 @@ public sealed class WindowsKeyboardLayoutService : IKeyboardLayoutService
 
     public string? GetActiveLayoutCode()
     {
-        IntPtr hwnd = GetForegroundWindow();
+        IntPtr hwnd = ForegroundWindow();
         if (hwnd == IntPtr.Zero) return null;
         uint tid = GetWindowThreadProcessId(hwnd, out _);
         if (tid == 0) return null;
@@ -68,13 +68,14 @@ public sealed class WindowsKeyboardLayoutService : IKeyboardLayoutService
         return codes.Count > 0 ? codes : ["us"];
     }
 
-    public bool SwitchLayout(string targetLayoutCode)
+    public nint GetForegroundWindow() => ForegroundWindow();
+
+    public bool SwitchLayout(string targetLayoutCode, nint window)
     {
-        IntPtr hwnd = GetForegroundWindow();
-        if (hwnd == IntPtr.Zero) return false;
+        if (window == IntPtr.Zero) return false;
         IntPtr targetHkl = FindHkl(targetLayoutCode);
         if (targetHkl == IntPtr.Zero) return false;
-        return PostMessageW(hwnd, WmInputLangChangeRequest, IntPtr.Zero, targetHkl);
+        return PostMessageW(window, WmInputLangChangeRequest, IntPtr.Zero, targetHkl);
     }
 
     private static IntPtr FindHkl(string targetLayoutCode)

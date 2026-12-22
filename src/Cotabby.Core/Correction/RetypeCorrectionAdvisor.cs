@@ -22,13 +22,18 @@ public readonly record struct RetypeAdvice(
 /// contextual real-word fixes, and optional automatic English/Hebrew keyboard layout switching.
 /// </summary>
 /// <remarks>
-/// The engine and <see cref="CommonMisspellings"/> are the only sources of typo fixes. A word they
-/// leave alone stays as typed. A dictionary is never asked, because it takes every name, brand,
+/// The engine is the only source of typo fixes, its table of common misspellings included. A word
+/// it leaves alone stays as typed. A dictionary is never asked, because it takes every name, brand,
 /// technical term and foreign word it does not list for a typo and rewrites it.
 /// </remarks>
-public sealed class RetypeCorrectionAdvisor(IRetypeEngine engine, IKeyboardLayoutService? layouts = null)
+/// <param name="retypeApp">Whether the separate Retype app runs. While it does, nothing is fixed here.</param>
+public sealed class RetypeCorrectionAdvisor(
+    IRetypeEngine engine, IKeyboardLayoutService? layouts = null, RetypeAppPresence? retypeApp = null)
 {
     public bool IsReady => engine.IsReady;
+
+    /// <summary>True while the separate Retype app does the correcting. Not for the keyboard hook's callback.</summary>
+    public bool StepsAside => retypeApp?.IsRunning == true;
 
     /// <summary>
     /// Evaluates a committed word (trailing space or punctuation) in <paramref name="precedingText"/>.
@@ -37,6 +42,7 @@ public sealed class RetypeCorrectionAdvisor(IRetypeEngine engine, IKeyboardLayou
     {
         if (!settings.RetypeEnabled || !engine.IsReady) return RetypeAdvice.Proceed;
         if (CaretWordContext.CommittedWordIn(precedingText) is not { } current) return RetypeAdvice.Proceed;
+        if (StepsAside) return RetypeAdvice.Proceed;
 
         int wordStart = precedingText.Length - current.Word.Length - current.Delimiter.Length;
         // Extract up to 6 preceding words on the same line for ContextGRU-LM & two-word fixes.
@@ -46,9 +52,16 @@ public sealed class RetypeCorrectionAdvisor(IRetypeEngine engine, IKeyboardLayou
         IReadOnlyList<string> enabledLayouts = ResolveEnabledLayouts(settings);
         bool allowSwitch = settings.AutoSwitchKeyboardLayout && enabledLayouts.Count >= 2 && trailingSpace;
         bool allowTypos = settings.Typos.SuppressCompletionsOnTypo;
+        string? activeLayout = layouts?.GetActiveLayoutCode();
+        // The Hebrew layout types no lowercase Latin letters, so the user already switched to it after
+        // the word. The engine reads a word as keys of the layout it is given, and would find none.
+        if (activeLayout == "il" && current.Word.Any(char.IsAsciiLetterLower))
+        {
+            activeLayout = "us";
+            allowSwitch = false;
+        }
         if (!allowSwitch && !allowTypos) return RetypeAdvice.Proceed;
 
-        string? activeLayout = layouts?.GetActiveLayoutCode();
         var decision = engine.Evaluate(new RetypeEvaluationRequest
         {
             Mode = "committed",
@@ -68,19 +81,11 @@ public sealed class RetypeCorrectionAdvisor(IRetypeEngine engine, IKeyboardLayou
                 TypoGateDecision.ApplyCorrection(current.Word, decision.ToText), precedingText, decision.ToLayout);
         }
 
-        string typo = current.Word;
-        string? corrected = null;
-        if (decision.Action == RetypeAction.Typo && decision.ToText.Length > 0)
-        {
-            // A space-shift, merge or contextual fix covers the word before as well.
-            if (decision.ReplacesPrevWord && prevWord is not null) typo = prevWord + " " + current.Word;
-            corrected = decision.ToText;
-        }
-        else if (allowTypos)
-        {
-            corrected = CommonMisspellings.FixFor(current.Word);
-        }
-        if (corrected is null || corrected == typo) return RetypeAdvice.Proceed;
+        if (decision.Action != RetypeAction.Typo || decision.ToText.Length == 0) return RetypeAdvice.Proceed;
+        // A space-shift, merge or contextual fix covers the word before as well.
+        string typo = decision.ReplacesPrevWord && prevWord is not null ? prevWord + " " + current.Word : current.Word;
+        string corrected = decision.ToText;
+        if (corrected == typo) return RetypeAdvice.Proceed;
 
         if (trailingSpace && settings.Typos.AutomaticallyFixTypos)
         {

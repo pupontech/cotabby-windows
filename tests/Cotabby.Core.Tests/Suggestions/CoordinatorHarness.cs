@@ -88,6 +88,9 @@ public abstract class CoordinatorHarness : IAsyncDisposable
         }
     }
 
+    /// <summary>Keeps the UI context busy until the gate opens, so keys the hook passed on wait to be handled.</summary>
+    protected void BlockUi(ManualResetEventSlim gate) => _pump.Post(static state => ((ManualResetEventSlim)state!).Wait(), gate);
+
     /// <summary>Waits until the hook holds no keys behind an accept and has none on their way back.</summary>
     protected Task HoldEnded() => Eventually(() => !Hook.IsHolding, "the hook holds no keys");
 

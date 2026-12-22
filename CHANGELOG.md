@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.9.1 (2026-12-22)
+
+### Added
+
+- The tray menu has a **Hebrew / English switching** switch next to **Typo correction**. Turning
+  one on or off leaves the other as it was.
+- Cotabby steps aside while the separate Retype app is running. Both apps corrected the same word
+  at the same moment. The tray menu and **Settings → Writing** say so, suggestions carry on, and
+  Cotabby corrects again within about a second of Retype closing.
+
+### Fixed
+
+- After a word typed in the wrong keyboard layout is replaced, keys typed meanwhile wait until
+  the window reports the new layout, for at most 0.3 seconds. They could come out in the old
+  layout. The layout stays as it is when another window came to the front during the edit.
+- A key typed right as a fix begins no longer gets deleted in place of the typo when Cotabby had
+  not counted it yet.
+- After a fix that made the word longer or shorter, the next keys are counted from the corrected
+  text. The next typo could be missed when typing fast.
+- The same typo at the start of two messages in a row is fixed both times.
+- An English typo is still fixed when the keyboard was switched to Hebrew before the space.
+- With writing completions off and only layout switching on, the status no longer says that
+  everything is off.
+
+### Changed
+
+- The Rust retype engine fixes the 99 common misspellings (`definately`, `recieve`) itself. It
+  carried the list but only used it when splitting two joined words. The second copy of the list
+  in C# is gone.
+
 ## 0.9.0 (2026-12-22)
 
 Replaces the hand-ported C# retype engine with the vendored offline Rust engine

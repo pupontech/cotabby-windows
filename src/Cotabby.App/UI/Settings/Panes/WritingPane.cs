@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Cotabby.App.Settings;
 using Cotabby.App.UI.Controls;
+using Cotabby.Core.Correction;
 using Cotabby.Core.Spelling;
 using Cotabby.Core.Suggestions;
 
@@ -34,6 +35,8 @@ internal static class WritingPane
                     + "which also unloads the local model and stops reading the screen.",
                     s => s.CompletionsEnabled, (s, v) => s.CompletionsEnabled = v)
                     .Tagged("autocomplete completions ghost text inline writing"),
+                Rows.Note(RetypeAppPresence.Note + ". Cotabby fixes no typos and switches no layouts until it closes.")
+                    .VisibleWhen(_ => context.Host.RetypeApp.IsRunning),
                 r.Toggle("Rust Retype Typo & Context Fixes",
                     "Use the local Rust retype neural engine for English/Hebrew typos, missing spaces, and real-word context errors.",
                     s => s.RetypeEnabled, (s, v) => s.RetypeEnabled = v)
@@ -122,6 +125,8 @@ internal static class WritingPane
                 Rows.Planned("Sign-Off", "How you end an email, offered after a closing line.",
                     Rows.PlannedButtons("Edit"))),
             new SettingsCard("Corrections",
+                Rows.Note(RetypeAppPresence.Note + ".")
+                    .VisibleWhen(_ => context.Host.RetypeApp.IsRunning),
                 r.Toggle("Hide Suggestions on Typo",
                     "Pauses normal completions when a finished word looks misspelled.",
                     s => s.SuppressCompletionsOnTypo, (s, v) => s.SuppressCompletionsOnTypo = v)

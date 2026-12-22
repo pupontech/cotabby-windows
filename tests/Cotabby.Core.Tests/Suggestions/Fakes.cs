@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Cotabby.Core.Context;
+using Cotabby.Core.Correction;
 using Cotabby.Core.Focus;
 using Cotabby.Core.Input;
 using Cotabby.Core.Insertion;
@@ -583,6 +584,71 @@ internal sealed class PumpContext : SynchronizationContext, IDisposable
     }
 
     public void Dispose() => _queue.CompleteAdding();
+}
+
+/// <summary>The keyboard layouts of a window that switches at once, or when the test says so.</summary>
+/// <param name="active">The layout in use, or null for one that is neither English nor Hebrew.</param>
+/// <param name="installed">Both English and Hebrew when empty.</param>
+internal sealed class FakeLayouts(string? active = null, params string[] installed) : IKeyboardLayoutService
+{
+    private readonly IReadOnlyList<string> _installed = installed.Length > 0 ? installed : ["us", "il"];
+    private volatile string? _active = active;
+    private long _foreground = 1;
+
+    public string? Active
+    {
+        get => _active;
+        set => _active = value;
+    }
+
+    public nint Foreground
+    {
+        get => (nint)Interlocked.Read(ref _foreground);
+        set => Interlocked.Exchange(ref _foreground, value);
+    }
+
+    /// <summary>When false, a request is taken but the layout stays, like an app that has not got to it yet.</summary>
+    public bool FollowsRequests { get; set; } = true;
+
+    /// <summary>When true, requests cannot be sent.</summary>
+    public bool RefusesRequests { get; set; }
+
+    /// <summary>Runs before each read of the active layout.</summary>
+    public Action? BeforeRead { get; set; }
+
+    /// <summary>The layouts asked for, in order.</summary>
+    public ConcurrentQueue<string> Switches { get; } = new();
+
+    public string? GetActiveLayoutCode()
+    {
+        BeforeRead?.Invoke();
+        return Active;
+    }
+
+    public IReadOnlyList<string> GetInstalledLayoutCodes() => _installed;
+
+    public nint GetForegroundWindow() => Foreground;
+
+    public bool SwitchLayout(string targetLayoutCode, nint window)
+    {
+        if (RefusesRequests) return false;
+        Switches.Enqueue(targetLayoutCode);
+        if (FollowsRequests) Active = targetLayoutCode;
+        return true;
+    }
+}
+
+/// <summary>The Retype app, started and stopped by the test.</summary>
+internal sealed class FakeRetypeApp : IRetypeAppProbe
+{
+    public volatile bool Running;
+    public int Checks;
+
+    public bool IsRunning()
+    {
+        Interlocked.Increment(ref Checks);
+        return Running;
+    }
 }
 
 /// <summary>A clock that only moves when the test advances it.</summary>

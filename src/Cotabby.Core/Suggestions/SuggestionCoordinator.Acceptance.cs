@@ -226,6 +226,14 @@ public sealed partial class SuggestionCoordinator
     {
         try
         {
+            // Retype may have started since the fix was offered.
+            if (_retype?.StepsAside == true)
+            {
+                GiveBackAcceptKey(hold, "the Retype app is running and corrects the word itself");
+                return;
+            }
+            // Taken before the edit, so the layout only changes in the window the text went to.
+            nint window = switchToLayout is null ? 0 : _keyboardLayout?.GetForegroundWindow() ?? 0;
             if (_focus.Refresh() is not { } field || field.HasSelection)
             {
                 GiveBackAcceptKey(hold, "the word to correct is no longer before the caret");
@@ -245,7 +253,13 @@ public sealed partial class SuggestionCoordinator
                 return;
             }
             // The user kept typing after the word: deleting it now would take their new keys with it.
-            if (keySequence is { } decidedAt && Interlocked.Read(ref _keySequence) != decidedAt) return;
+            // A key counts once the UI context handled it, so one still on its way there counts too. It
+            // is read first, because handling a key counts it before it stops being on its way.
+            if (keySequence is { } decidedAt
+                && (Volatile.Read(ref _keysOnTheirWay) > 0 || Interlocked.Read(ref _keySequence) != decidedAt))
+            {
+                return;
+            }
             if (!await _inserter.ReplaceAsync(field, fix.DeletingUtf16Count, fix.ReplacementText, CancellationToken.None)
                     .ConfigureAwait(false))
             {
@@ -253,8 +267,16 @@ public sealed partial class SuggestionCoordinator
                 return;
             }
             // The layout follows the text, so a rejected edit leaves the keyboard as it was. Keys
-            // typed since are still held, so they reach the app in the new layout.
-            if (switchToLayout is { Length: > 0 }) _keyboardLayout?.SwitchLayout(switchToLayout);
+            // typed since are still held. They are sent again as virtual keys, which the active layout
+            // turns into letters, so the caller must not let them go before the layout changed.
+            if (switchToLayout is { Length: > 0 } && _keyboardLayout is { } layouts)
+            {
+                var outcome = await ConfirmedLayoutSwitch.RunAsync(layouts, switchToLayout, window, _clock).ConfigureAwait(false);
+                if (outcome != LayoutSwitchOutcome.Confirmed)
+                {
+                    _logger.LogInformation("Keyboard layout switch to {Layout}: {Outcome}.", switchToLayout, outcome);
+                }
+            }
             // Only suppress retries once an automatic edit actually succeeded, never on cancel or rejection.
             if (keySequence is not null) _lastAutoFixedText = field.PrecedingText;
             // The edit publishes asynchronously. Predicting before it lands could offer the same fix again.
@@ -262,12 +284,21 @@ public sealed partial class SuggestionCoordinator
             {
                 SetPublishBaseline(field);
                 SchedulePrediction(typed: null, requiresTextChange: true);
+                // Keys typed next are counted from the corrected text, whose length may differ.
+                SetPublishBaseline(Edited(field, fix));
             });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Applying a correction failed.");
         }
+    }
+
+    /// <summary>The field as it reads once the host shows the fix.</summary>
+    private static FocusedField Edited(FocusedField field, TypoCorrectionReplacement fix)
+    {
+        string preceding = field.PrecedingText[..^fix.DeletingUtf16Count] + fix.ReplacementText;
+        return field with { Text = preceding + field.TrailingText, CaretOffset = preceding.Length };
     }
 
     /// <summary>Moves the ghost to the caret once the host has published an insert or a typed key.</summary>

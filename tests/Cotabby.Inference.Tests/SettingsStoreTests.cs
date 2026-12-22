@@ -54,6 +54,21 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Corrections_ReadAndWriteTheSettingsBehindThemAndAreNotStored()
+    {
+        var settings = _store.Load();
+        settings.RetypeEnabled = false;
+        settings.Corrections = settings.Corrections.WithLayouts(true);
+        _store.Save(settings);
+
+        var saved = _store.Load();
+        Assert.True(saved.RetypeEnabled);
+        Assert.True(saved.AutoSwitchKeyboardLayout);
+        Assert.False(saved.SuppressCompletionsOnTypo);
+        Assert.DoesNotContain("\"Corrections\"", File.ReadAllText(_store.Path), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void CorruptFile_IsBackedUpBeforeTheDefaultsLoad()
     {
         File.WriteAllText(_store.Path, "{ \"Enabled\": fal");
