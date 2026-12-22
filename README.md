@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <sub>A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of October 2026 (8cdbea2).</sub>
+  <sub>Version 0.9.2. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of October 2026 (8cdbea2).</sub>
 </p>
 
 ---
@@ -33,7 +33,8 @@ By default a small model runs on your own machine, so there is no account to cre
 - **Ghost-text autocomplete** in any field that Windows UI Automation can read. Notepad, browsers, Slack, Outlook, VS Code and most other apps work.
 - **Emoji autocomplete.** Type `:wave` and pick an emoji with `Tab`, the arrow keys or a closing colon.
 - **Inline macros.** Type `/` for quick math, unit and currency conversion, dates and random values.
-- **One-key autocorrect.** A misspelled word shows its fix in green, and a single keypress applies it.
+- **Offline typo correction.** Typo fixes come from the embedded Rust Retype engine & its built-in list of common misspellings such as `definately` & `recieve`. Nothing leaves your PC. Cotabby checks a word once you finish it with a space; it doesn't fix mid-word. It can fix the word by itself, or show the fix in green for you to apply with one keypress.
+- **Hebrew / English layout switching.** A word typed in the wrong layout is replaced after the space, & the Windows keyboard layout switches with it. Up to two short words (three letters or fewer) typed in the wrong layout right before it are replaced too: `fi akuo ` on the English layout becomes `כן שלום `. While the separate Retype app is running, Cotabby makes no typo fixes or layout switches & says so in the tray menu & in **Settings > Writing**. Suggestions carry on, & Cotabby corrects again within about a second of Retype closing.
 - **Prediction controls.** Choose how long suggestions are, whether they may finish a word you have started, and whether they may run onto the next line.
 - **Optional context.** Your name, your languages, a few notes about you, the app you are in, text you just copied and the text on screen around the field can each shape a suggestion, and each has its own switch.
 - **Streaming and input methods.** You can watch a suggestion appear word by word while it generates. Cotabby holds back while a Japanese, Chinese or Korean input method is composing.
@@ -124,7 +125,7 @@ Start typing in almost any text field. When a gray suggestion appears, you have 
 | `` ` `` (backtick)     | Accept the whole suggestion                   |
 | `Esc`, `Enter`, or keep typing | Dismiss it                            |
 
-Every shortcut can be changed under Settings, Shortcuts. Cotabby lives in the system tray. Left click the icon to open Settings, and right click it to pause, switch models or quit.
+Every shortcut can be changed under Settings, Shortcuts. Cotabby lives in the system tray. Left click the icon to open Settings, and right click it to pause, switch models, toggle **Typo correction** or **Hebrew / English switching**, or quit. Each correction switch works without the other.
 
 ## Install
 
@@ -151,7 +152,7 @@ Settings live in `%APPDATA%\Cotabby\settings.json`, models in `%LOCALAPPDATA%\Co
 | Global keyboard         | `CGEventTap`               | Low-level keyboard hook                   |
 | Inserting text          | `CGEvent`                  | `SendInput`, with a clipboard paste for long text |
 | Local inference         | llama.cpp with Metal       | llama.cpp with Vulkan through LLamaSharp  |
-| Spell checking          | `NSSpellChecker` and SymSpell | Windows spell checker and SymSpell     |
+| Spell checking          | `NSSpellChecker` and SymSpell | Windows spell checker and SymSpell; typo fixes use the embedded Rust Retype engine |
 | Secret storage          | Keychain                   | DPAPI                                     |
 | Menu bar                | `NSStatusItem`             | System tray                               |
 
