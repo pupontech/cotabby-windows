@@ -115,7 +115,19 @@ internal sealed class FakeHook : IKeyboardHook, IKeyInjector
 
     int IKeyInjector.Replay(ReadOnlySpan<RawKey> keys) => Inject(keys, Source.Replay);
 
-    int IKeyInjector.Pass(ReadOnlySpan<RawKey> keys) => Inject(keys, Source.Passed);
+    /// <summary>
+    /// Returns once the input thread has handled the keys, as SendInput waits for the keyboard hook
+    /// (up to the time Windows allows a hook). So a key typed just before is still held, as on Windows.
+    /// </summary>
+    int IKeyInjector.Pass(ReadOnlySpan<RawKey> keys)
+    {
+        // The input thread cannot wait for itself.
+        if (Environment.CurrentManagedThreadId == _threadId) return Inject(keys, Source.Passed);
+        var handled = new TaskCompletionSource<bool>();
+        int sent = Inject(keys, Source.Passed, handled);
+        if (sent > 0 && !handled.Task.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The hook did not take the key.");
+        return sent;
+    }
 
     private bool Send(KeyboardEvent ev, bool reported)
     {
@@ -129,12 +141,14 @@ internal sealed class FakeHook : IKeyboardHook, IKeyInjector
         return done.Task.Result;
     }
 
-    private int Inject(ReadOnlySpan<RawKey> keys, Source source)
+    /// <param name="handled">Completed once the last of the keys has been handled.</param>
+    private int Inject(ReadOnlySpan<RawKey> keys, Source source, TaskCompletionSource<bool>? handled = null)
     {
-        foreach (var key in keys)
+        for (int i = 0; i < keys.Length; i++)
         {
+            var done = i == keys.Length - 1 ? handled : null;
             Interlocked.Increment(ref _unhandled);
-            if (!_input.TryAdd(new Queued(key, source, Reported: true, Done: null)))
+            if (!_input.TryAdd(new Queued(keys[i], source, Reported: true, done)))
             {
                 Interlocked.Decrement(ref _unhandled);
                 return 0;
