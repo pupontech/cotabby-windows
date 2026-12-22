@@ -31,7 +31,8 @@ public interface IKeyboardHook : IDisposable
     /// <see cref="IKeyHold.GiveBackKey"/> can hand it over after all. Called anywhere else, the hold
     /// has no key of its own. A hold that is not released within about a second lets the keys go.
     /// </remarks>
-    IKeyHold BeginHold();
+    /// <param name="keyPasses">The key being handled goes on to the host, so the hold does not own it.</param>
+    IKeyHold BeginHold(bool keyPasses = false);
 }
 
 /// <summary>One hold on typed keys, from <see cref="IKeyboardHook.BeginHold"/>. Safe to use from any thread.</summary>

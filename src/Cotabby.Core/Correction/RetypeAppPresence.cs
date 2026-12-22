@@ -26,9 +26,13 @@ public sealed class RetypeAppPresence(IRetypeAppProbe probe, TimeProvider? clock
     private readonly Lock _gate = new();
     private long _checkedAt;
     private bool? _running;
+    private volatile bool _wasRunning;
 
     /// <summary>Raised on the asking thread when an answer differs from the one before it.</summary>
     public event Action? Changed;
+
+    /// <summary>The last answer, without asking again. Safe in the keyboard hook's callback.</summary>
+    public bool WasRunning => _wasRunning;
 
     public bool IsRunning
     {
@@ -41,6 +45,7 @@ public sealed class RetypeAppPresence(IRetypeAppProbe probe, TimeProvider? clock
                 running = probe.IsRunning();
                 bool changed = _running is { } before && before != running;
                 _running = running;
+                _wasRunning = running;
                 _checkedAt = _clock.GetTimestamp();
                 if (!changed) return running;
             }

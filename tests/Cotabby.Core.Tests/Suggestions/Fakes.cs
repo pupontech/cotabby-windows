@@ -69,7 +69,8 @@ internal sealed class FakeHook : IKeyboardHook, IKeyInjector
 
     private enum Source { Typed, Replay, Passed }
 
-    private sealed record Queued(RawKey Key, Source Source, bool Reported, TaskCompletionSource<bool>? Done);
+    private sealed record Queued(
+        RawKey Key, Source Source, bool Reported, TaskCompletionSource<bool>? Done, Action? Edit = null);
 
     public FakeHook()
     {
@@ -99,6 +100,16 @@ internal sealed class FakeHook : IKeyboardHook, IKeyInjector
     /// </summary>
     public bool Press(KeyboardEvent ev) => Send(ev, reported: false);
 
+    /// <summary>
+    /// Queues an edit Cotabby sends as keys. The host applies it after the keys queued before it, as
+    /// on Windows, where the hook lets such keys pass.
+    /// </summary>
+    public void SendEdit(Action edit)
+    {
+        Interlocked.Increment(ref _unhandled);
+        _input.Add(new Queued(default, Source.Passed, Reported: false, Done: null, edit));
+    }
+
     /// <summary>Types a key the host applies through <see cref="HostReceives"/> whenever it gets it.</summary>
     public bool Hit(KeyboardEvent ev) => Send(ev, reported: true);
 
@@ -111,8 +122,8 @@ internal sealed class FakeHook : IKeyboardHook, IKeyInjector
         _hold.Dispose();
     }
 
-    public IKeyHold BeginHold() =>
-        _hold.Begin(Environment.CurrentManagedThreadId == _threadId ? _raising : null);
+    public IKeyHold BeginHold(bool keyPasses = false) =>
+        _hold.Begin(!keyPasses && Environment.CurrentManagedThreadId == _threadId ? _raising : null);
 
     int IKeyInjector.Replay(ReadOnlySpan<RawKey> keys) => Inject(keys, Source.Replay);
 
@@ -181,6 +192,11 @@ internal sealed class FakeHook : IKeyboardHook, IKeyInjector
     /// <summary>Returns true when the key was kept from the host.</summary>
     private bool Handle(Queued item)
     {
+        if (item.Edit is { } edit)
+        {
+            edit();
+            return false;
+        }
         // The id travels in the scan code, as a real event's data travels in its fields.
         var ev = _typed[item.Key.ScanCode] with { IsKeyDown = !item.Key.IsKeyUp };
         if (item.Source == Source.Passed)
@@ -357,6 +373,26 @@ internal sealed class FakeFocus : IFocusTracker, ITextInserter
             _field = _field with { Text = updated, CaretOffset = updated.Length };
         }
         return Task.FromResult(true);
+    }
+
+    /// <summary>Sends an edit made of keys through the keyboard's queue. Null refuses such edits.</summary>
+    public Action<Action>? SendKeys { get; set; }
+
+    /// <summary>The fixes sent without a read of the field.</summary>
+    public ConcurrentQueue<(int Deleted, string Text)> TypedFixes { get; } = new();
+
+    public bool TryReplaceTyped(FocusedField target, int deleteCount, string text)
+    {
+        if (SendKeys is not { } send || RejectsReplacements) return false;
+        TypedFixes.Enqueue((deleteCount, text));
+        if (IgnoresEdits) return true;
+        BeforeReplace?.Invoke();
+        send(() =>
+        {
+            for (int i = 0; i < deleteCount; i++) DeleteBack();
+            Append(text);
+        });
+        return true;
     }
 
     public void Start() { }
@@ -584,6 +620,19 @@ internal sealed class PumpContext : SynchronizationContext, IDisposable
     }
 
     public void Dispose() => _queue.CompleteAdding();
+}
+
+/// <summary>A mouse the test uses.</summary>
+internal sealed class FakePointer : IPointerWatch
+{
+    private int _uses;
+
+    /// <summary>When true, the mouse never rests, so the keys never tell what stands before the caret.</summary>
+    public bool NeverRests { get; init; }
+
+    public void Click() => Interlocked.Increment(ref _uses);
+
+    public int Poll() => NeverRests ? Interlocked.Increment(ref _uses) : Volatile.Read(ref _uses);
 }
 
 /// <summary>The keyboard layouts of a window that switches at once, or when the test says so.</summary>

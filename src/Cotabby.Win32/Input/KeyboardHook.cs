@@ -82,8 +82,8 @@ public sealed class KeyboardHook : IKeyboardHook
 
     public event EventHandler<KeyEventArgs>? KeyEvent;
 
-    public IKeyHold BeginHold() =>
-        _hold.Begin(_raising && Environment.CurrentManagedThreadId == _hookManagedThreadId ? _raisingKey : null);
+    public IKeyHold BeginHold(bool keyPasses = false) =>
+        _hold.Begin(!keyPasses && _raising && Environment.CurrentManagedThreadId == _hookManagedThreadId ? _raisingKey : null);
 
     public void Start()
     {

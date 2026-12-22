@@ -232,7 +232,8 @@ public sealed class AppHost : IAsyncDisposable
             typos: completionSpelling,
             clipboard: clipboard,
             retype: retypeAdvisor,
-            keyboardLayout: _keyboardLayout);
+            keyboardLayout: _keyboardLayout,
+            pointer: new PointerWatch());
         _batterySaver.Changed += OnBatterySaverChanged;
         Coordinator.InlineCaptureActive = () => EmojiPicker.IsCapturing || _macros.IsCapturing;
         Coordinator.History = TypingHistory;

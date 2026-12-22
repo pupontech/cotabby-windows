@@ -19,4 +19,11 @@ public interface ITextInserter
     /// <paramref name="text"/> in their place.
     /// </summary>
     Task<bool> ReplaceAsync(FocusedField target, int deleteCount, string text, CancellationToken ct);
+
+    /// <summary>
+    /// Does what <see cref="ReplaceAsync"/> does for text known from the keys typed, at once and
+    /// without reading the field. The caller holds the keys typed next. False, with nothing sent,
+    /// when that is not possible, as while another edit is under way.
+    /// </summary>
+    bool TryReplaceTyped(FocusedField target, int deleteCount, string text) => false;
 }

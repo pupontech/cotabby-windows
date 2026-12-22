@@ -183,6 +183,8 @@ public sealed partial class SuggestionCoordinator
         }
         finally
         {
+            // Keys let go while the text was inserted were counted from the text before it.
+            _typedText.Forget();
             Post(() => _pendingInsertChars -= accepted.Insertion.Length);
         }
     }
@@ -260,8 +262,13 @@ public sealed partial class SuggestionCoordinator
             {
                 return;
             }
-            if (!await _inserter.ReplaceAsync(field, fix.DeletingUtf16Count, fix.ReplacementText, CancellationToken.None)
-                    .ConfigureAwait(false))
+            _typedText.Forget();
+            bool replaced = await _inserter
+                .ReplaceAsync(field, fix.DeletingUtf16Count, fix.ReplacementText, CancellationToken.None)
+                .ConfigureAwait(false);
+            // Keys let go while the edit was under way were counted from the text before it.
+            _typedText.Forget();
+            if (!replaced)
             {
                 _logger.LogInformation("The typo fix could not be applied.");
                 return;
@@ -269,14 +276,7 @@ public sealed partial class SuggestionCoordinator
             // The layout follows the text, so a rejected edit leaves the keyboard as it was. Keys
             // typed since are still held. They are sent again as virtual keys, which the active layout
             // turns into letters, so the caller must not let them go before the layout changed.
-            if (switchToLayout is { Length: > 0 } && _keyboardLayout is { } layouts)
-            {
-                var outcome = await ConfirmedLayoutSwitch.RunAsync(layouts, switchToLayout, window, _clock).ConfigureAwait(false);
-                if (outcome != LayoutSwitchOutcome.Confirmed)
-                {
-                    _logger.LogInformation("Keyboard layout switch to {Layout}: {Outcome}.", switchToLayout, outcome);
-                }
-            }
+            if (switchToLayout is { Length: > 0 }) await FollowLayoutAsync(switchToLayout, window).ConfigureAwait(false);
             // Only suppress retries once an automatic edit actually succeeded, never on cancel or rejection.
             if (keySequence is not null) _lastAutoFixedText = field.PrecedingText;
             // The edit publishes asynchronously. Predicting before it lands could offer the same fix again.
@@ -292,6 +292,17 @@ public sealed partial class SuggestionCoordinator
         {
             _logger.LogError(ex, "Applying a correction failed.");
         }
+    }
+
+    /// <summary>Switches the keyboard to the layout of the corrected text, and waits for the window to report it.</summary>
+    private async Task FollowLayoutAsync(string layout, nint window)
+    {
+        if (_keyboardLayout is not { } layouts) return;
+        var outcome = await ConfirmedLayoutSwitch.RunAsync(layouts, layout, window, _clock).ConfigureAwait(false);
+        if (outcome == LayoutSwitchOutcome.Confirmed) return;
+        // The app may read the next keys in another layout than the hook does.
+        _typedText.Forget();
+        _logger.LogInformation("Keyboard layout switch to {Layout}: {Outcome}.", layout, outcome);
     }
 
     /// <summary>The field as it reads once the host shows the fix.</summary>

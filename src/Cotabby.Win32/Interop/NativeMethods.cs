@@ -123,6 +123,10 @@ internal static partial class NativeMethods
     public static partial short GetAsyncKeyState(int vKey);
 
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetCursorPos(out POINT lpPoint);
+
+    [LibraryImport("user32.dll")]
     public static partial int GetKeyboardState(byte[] lpKeyState);
 
     [LibraryImport("user32.dll")]

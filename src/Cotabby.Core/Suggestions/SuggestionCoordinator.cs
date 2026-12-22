@@ -173,7 +173,8 @@ public sealed partial class SuggestionCoordinator : IAsyncDisposable
         TypoCorrectionAdvisor? typos = null,
         IClipboardReader? clipboard = null,
         RetypeCorrectionAdvisor? retype = null,
-        IKeyboardLayoutService? keyboardLayout = null)
+        IKeyboardLayoutService? keyboardLayout = null,
+        IPointerWatch? pointer = null)
     {
         _hook = hook;
         _focus = focus;
@@ -188,6 +189,8 @@ public sealed partial class SuggestionCoordinator : IAsyncDisposable
         _typos = typos;
         _retype = retype;
         _keyboardLayout = keyboardLayout;
+        _pointer = pointer;
+        _typedText = new TypedTextTracker(_clock);
         _clipboard = clipboard is null ? null : new ClipboardContextSource(clipboard, _clock);
         _anchors = new SuggestionAnchorCache(_clock);
         _handleEvent = state => HandleArrivedEvent((KeyboardEvent)state!);

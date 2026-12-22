@@ -35,6 +35,9 @@ public sealed class RetypeCorrectionAdvisor(
     /// <summary>True while the separate Retype app does the correcting. Not for the keyboard hook's callback.</summary>
     public bool StepsAside => retypeApp?.IsRunning == true;
 
+    /// <summary>What <see cref="StepsAside"/> last said, without looking again, so the keyboard hook's callback may ask.</summary>
+    public bool StoodAside => retypeApp?.WasRunning == true;
+
     /// <summary>
     /// Evaluates a committed word (trailing space or punctuation) in <paramref name="precedingText"/>.
     /// </summary>

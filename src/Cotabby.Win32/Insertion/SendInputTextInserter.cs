@@ -103,6 +103,33 @@ public sealed class SendInputTextInserter : ITextInserter
         }
     }
 
+    /// <remarks>
+    /// Nothing checks afterwards that the host took every key, as <see cref="RepairAsync"/> does,
+    /// since that takes reads of the field while the user types on.
+    /// </remarks>
+    public bool TryReplaceTyped(FocusedField target, int deleteCount, string text)
+    {
+        if (deleteCount <= 0 || string.IsNullOrEmpty(text) || !SyntheticKeys.CanType(text) || !_gate.Wait(0)) return false;
+        try
+        {
+            if (!ForegroundTarget.CanEdit(target, target) || !ForegroundTarget.Holds(target))
+            {
+                _logger.LogInformation("Typed fix skipped: the target field no longer has the keyboard.");
+                return false;
+            }
+            _logger.LogInformation(
+                "Inserter (typed fix) {Len} chars target.pid={Pid} target.proc={Proc}",
+                text.Length, target.ProcessId, target.ProcessName);
+            if (KeySender.SendReplace(EditRepair.BackspacesFor(target.PrecedingText, deleteCount), text)) return true;
+            _logger.LogWarning("SendInput did not take all typed fix keys.");
+            return false;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public Task<bool> InsertAsync(FocusedField target, string text, CancellationToken ct) =>
         string.IsNullOrEmpty(text) ? Task.FromResult(true) : ReplaceAsync(target, 0, text, ct);
 

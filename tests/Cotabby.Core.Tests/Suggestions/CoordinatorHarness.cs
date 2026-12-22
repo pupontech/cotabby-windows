@@ -26,7 +26,8 @@ public abstract class CoordinatorHarness : IAsyncDisposable
 
     protected CoordinatorHarness(
         TypoCorrectionAdvisor? typos = null, IClipboardReader? clipboard = null, TimeProvider? clock = null,
-        RetypeCorrectionAdvisor? retype = null, IKeyboardLayoutService? keyboardLayout = null)
+        RetypeCorrectionAdvisor? retype = null, IKeyboardLayoutService? keyboardLayout = null,
+        IPointerWatch? pointer = null)
     {
         Coordinator = new SuggestionCoordinator(
             Hook, Focus, Engine, Overlay, Focus,
@@ -37,7 +38,9 @@ public abstract class CoordinatorHarness : IAsyncDisposable
             typos: typos,
             clipboard: clipboard,
             retype: retype,
-            keyboardLayout: keyboardLayout);
+            keyboardLayout: keyboardLayout,
+            pointer: pointer);
+        Focus.SendKeys = Hook.SendEdit;
         Coordinator.Start();
         Focus.Focus(Fields.Text(""));
         Hook.HostReceives = ApplyKey;

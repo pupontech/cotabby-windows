@@ -7,7 +7,10 @@ using Cotabby.Core.Tests.Spelling;
 
 namespace Cotabby.Core.Tests.Suggestions;
 
-/// <summary>The coordinator with the real retype engine, wired as the app wires it.</summary>
+/// <summary>
+/// The coordinator with the real retype engine, wired as the app wires it. The mouse never rests, so
+/// every word is checked by reading the field. <see cref="SuggestionCoordinatorTypedFixTests"/> has the other way.
+/// </summary>
 public sealed class SuggestionCoordinatorNeuralCorrectionTests : CoordinatorHarness, IClassFixture<NativeRetypeFixture>
 {
     private readonly FakeLayouts _layouts;
@@ -29,7 +32,8 @@ public sealed class SuggestionCoordinatorNeuralCorrectionTests : CoordinatorHarn
         : base(
             CompletionSpelling(),
             retype: new RetypeCorrectionAdvisor(fixture.Engine, layouts, new RetypeAppPresence(retypeApp, retypeClock)),
-            keyboardLayout: layouts)
+            keyboardLayout: layouts,
+            pointer: new FakePointer { NeverRests = true })
     {
         _layouts = layouts;
         _retypeApp = retypeApp;

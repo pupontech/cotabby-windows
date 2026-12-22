@@ -13,12 +13,12 @@
 </p>
 
 <p align="center">
-  <sub>Version 0.9.2. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of October 2026 (8cdbea2).</sub>
+  <sub>Version 0.9.3. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of October 2026 (8cdbea2).</sub>
 </p>
 
 ---
 
-**Works alone or with Retype.** Cotabby fixes typos & switches the Hebrew / English layout by itself. If you also run [Retype](https://github.com/pupontech/retype), Cotabby leaves both jobs to it & only shows suggestions, so no word is fixed twice. Retype fixes while you keep typing. Cotabby alone fixes after the space & can miss a word if you don't pause.
+**Works alone or with Retype.** Cotabby fixes typos & switches the Hebrew / English layout by itself. If you also run [Retype](https://github.com/pupontech/retype), Cotabby leaves both jobs to it & only shows suggestions, so no word is fixed twice. Both fix a word at the space while you keep typing. Retype also switches layout mid-word & holds Enter until the last word is checked; Cotabby doesn't.
 
 ## What It Does
 
@@ -35,7 +35,7 @@ By default a small model runs on your own machine, so there is no account to cre
 - **Ghost-text autocomplete** in any field that Windows UI Automation can read. Notepad, browsers, Slack, Outlook, VS Code and most other apps work.
 - **Emoji autocomplete.** Type `:wave` and pick an emoji with `Tab`, the arrow keys or a closing colon.
 - **Inline macros.** Type `/` for quick math, unit and currency conversion, dates and random values.
-- **Offline typo correction.** Typo fixes come from the embedded Rust Retype engine & its built-in list of common misspellings such as `definately` & `recieve`. Nothing leaves your PC. Cotabby checks a word once you finish it with a space; it doesn't fix mid-word. It can fix the word by itself, or show the fix in green for you to apply with one keypress.
+- **Offline typo correction.** Typo fixes come from the embedded Rust Retype engine & its built-in list of common misspellings such as `definately` & `recieve`. Nothing leaves your PC. Cotabby checks a word once you finish it with a space, from the keys you typed, so it doesn't wait for a pause; it doesn't fix mid-word. It can fix the word by itself, or show the fix in green for you to apply with one keypress.
 - **Hebrew / English layout switching.** A word typed in the wrong layout is replaced after the space, & the Windows keyboard layout switches with it. Up to two short words (three letters or fewer) typed in the wrong layout right before it are replaced too: `fi akuo ` on the English layout becomes `כן שלום `. While the separate Retype app is running, Cotabby makes no typo fixes or layout switches & says so in the tray menu & in **Settings > Writing**. Suggestions carry on, & Cotabby corrects again within about a second of Retype closing.
 - **Prediction controls.** Choose how long suggestions are, whether they may finish a word you have started, and whether they may run onto the next line.
 - **Optional context.** Your name, your languages, a few notes about you, the app you are in, text you just copied and the text on screen around the field can each shape a suggestion, and each has its own switch.

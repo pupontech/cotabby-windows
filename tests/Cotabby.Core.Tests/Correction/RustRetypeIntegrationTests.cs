@@ -30,6 +30,22 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
 
     public RustRetypeIntegrationTests(NativeRetypeFixture fixture) => _engine = fixture.Engine;
 
+    /// <summary>A word is checked from its keys and from a read of the field at once. Two at a time used to end the process.</summary>
+    [Fact]
+    public void WordsCheckedOnSeveralThreads_AreAllAnswered()
+    {
+        string[] words = ["teh", "wroks", "thik", "nueral", "dialy", "useing", "recieve", "becuase"];
+        Parallel.For(0, 400, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+        {
+            var decision = _engine.Evaluate(new RetypeEvaluationRequest
+            {
+                Mode = "committed", Word = words[i % words.Length], PrevContext = ["word" + i], Layout = "us",
+                EnabledLayouts = ["us"], AllowTypoCorrection = true,
+            });
+            Assert.Equal(RetypeAction.Typo, decision.Action);
+        });
+    }
+
     [Theory]
     [InlineData("I teh ", "the ")]
     [InlineData("this wroks ", "works ")]

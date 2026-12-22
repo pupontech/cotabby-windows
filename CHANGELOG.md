@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.3 (2026-12-22)
+
+### Fixed
+
+- A typo is now fixed even when you keep typing straight after the space. Cotabby used to read
+  the word back from the app first, and dropped the fix if another key arrived before that read
+  finished. Typing `definately recieve becuase ` without a pause left `definately` unfixed. It
+  now follows the word from the keys you press, asks the engine at the space, holds the next
+  keys for the moment the fix takes and replays them after it.
+- Two checks of the engine at the same moment could end Cotabby. One now waits for the other.
+
+### Changed
+
+- The keys path is used only while Cotabby is sure the keys match the text: not after arrow
+  keys, a click, a shortcut, Enter or Tab, an accepted suggestion or a focus change until the
+  field has been read again, and never in Word, Outlook, PowerPoint, OneNote, Excel, LibreOffice,
+  Visual Studio or a browser's address bar, which rewrite typed text themselves. In those cases
+  the word is checked as before, after the app shows it.
+
 ## 0.9.2 (2026-12-22)
 
 ### Fixed

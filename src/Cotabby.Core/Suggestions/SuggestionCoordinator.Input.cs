@@ -23,6 +23,8 @@ public sealed partial class SuggestionCoordinator
                 PrewarmField(field);
             }
             _ime.Observe(field?.ImeLanguageId ?? 0);
+            _typedText.FocusMovedTo(field);
+            LearnTypedText(field);
             TrackScreen(field);
             bool sameHost = pid != 0 && (_focusedPid == 0 || pid == _focusedPid);
             _focusedPid = pid;
@@ -41,11 +43,18 @@ public sealed partial class SuggestionCoordinator
     private void OnKeyEvent(object? sender, KeyEventArgs args)
     {
         var ev = args.Event;
-        if (!ev.IsKeyDown || args.Suppress) return;
+        if (!ev.IsKeyDown) return;
+        if (args.Suppress)
+        {
+            // An inline feature took the key, and may replace what was typed.
+            _typedText.Forget();
+            return;
+        }
         Volatile.Write(ref _lastKeyAt, _clock.GetTimestamp());
 
         if (InlineCaptureActive?.Invoke() == true)
         {
+            _typedText.Forget();
             Post(() => CancelSession("inline capture active"));
             return;
         }
@@ -58,6 +67,7 @@ public sealed partial class SuggestionCoordinator
             {
                 // Suppressing here is the only way to eat the key before the host sees it.
                 args.Suppress = true;
+                _typedText.Forget();
                 // Upstream inserts inside its event tap, so the next key always lands after the
                 // accepted text. Here the hook holds every key typed from now on until it has.
                 var hold = _hook.BeginHold();
@@ -73,6 +83,7 @@ public sealed partial class SuggestionCoordinator
                  && _clock.GetTimestamp() < ownership.ExpiresAt)
         {
             args.Suppress = true;
+            _typedText.Forget();
             Post(() =>
             {
                 if (_ownership is not null) _heldPostExhaustionPress = true;
@@ -81,6 +92,12 @@ public sealed partial class SuggestionCoordinator
         }
 
         if (ev.Kind != KeyKind.Other) Interlocked.Increment(ref _keysOnTheirWay);
+        if (TrackTypedKey(ev) is { } commit)
+        {
+            // The keys typed next wait until the word has been checked, so a fix lands before them.
+            PostTypedCommit(ev, commit, _hook.BeginHold(keyPasses: true));
+            return;
+        }
         if (SynchronizationContext.Current == _ui) HandleArrivedEvent(ev);
         else _ui.Post(_handleEvent, ev);
     }
@@ -116,7 +133,8 @@ public sealed partial class SuggestionCoordinator
         }
     });
 
-    private void HandleEvent(KeyboardEvent ev)
+    /// <param name="fixesWord">The key ends a word that is about to be fixed, which asks for a suggestion itself.</param>
+    private void HandleEvent(KeyboardEvent ev, bool fixesWord = false)
     {
         if (ev.Kind == KeyKind.Other)
         {
@@ -194,6 +212,7 @@ public sealed partial class SuggestionCoordinator
             _work.Cancel();
         }
 
+        if (fixesWord) return;
         if (SuggestionAvailability.SchedulesPrediction(ev))
         {
             // Reading the field again could not change the answer until focus or settings change.

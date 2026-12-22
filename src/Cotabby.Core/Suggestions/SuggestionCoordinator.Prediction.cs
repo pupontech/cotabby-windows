@@ -18,13 +18,14 @@ public sealed partial class SuggestionCoordinator
     });
 
     /// <param name="requiresTextChange">Wait until the text differs from the baseline, as after a correction.</param>
-    private void SchedulePrediction(char? typed, bool requiresTextChange = false)
+    /// <param name="shows">Wait until the text before the caret is this, as after a fix sent without a read.</param>
+    private void SchedulePrediction(char? typed, bool requiresTextChange = false, string? shows = null)
     {
         CancelPrewarm();
         _prediction = null;
         var work = new PredictionWork(
             NewRequestId("req_"), _settings,
-            new PublishWait(_publishBaseline, _expectedDelta, typed, requiresTextChange, _publishAwaitsChange),
+            new PublishWait(_publishBaseline, _expectedDelta, typed, requiresTextChange, _publishAwaitsChange, shows),
             _keySequence, _clock.GetTimestamp());
         // The debounce runs alongside the wait for the host to show the key, not after it.
         LogFailure(_work.Submit(ct => PredictAsync(work, ct), TimeSpan.Zero), "Request " + work.RequestId);
@@ -390,8 +391,10 @@ public sealed partial class SuggestionCoordinator
     /// <summary>What a request waits for before it reads the field.</summary>
     /// <param name="RequiresTextChange">Wait until the text differs from the baseline, as after a correction, or give up.</param>
     /// <param name="AwaitsChange">Wait until the text, field or caret differs from the baseline, or read it anyway.</param>
+    /// <param name="Shows">Wait until this is the text before the caret, or give up.</param>
     private readonly record struct PublishWait(
-        FocusedField? Baseline, int Delta, char? Typed, bool RequiresTextChange, bool AwaitsChange);
+        FocusedField? Baseline, int Delta, char? Typed, bool RequiresTextChange, bool AwaitsChange,
+        string? Shows = null);
 
     private static string NewRequestId(string prefix) => prefix + Guid.NewGuid().ToString("N")[..8];
 
@@ -466,7 +469,7 @@ public sealed partial class SuggestionCoordinator
     private async Task<bool> RunAutoFixAsync(
         RetypeAdvice advice, FocusedField field, string preceding, long sequence, CancellationToken ct)
     {
-        if (_lastAutoFixedText == preceding) return true;
+        if (WasFixedBefore(preceding)) return true;
         if (Interlocked.Read(ref _keySequence) != sequence) return true;
         ct.ThrowIfCancellationRequested();
 
@@ -497,11 +500,14 @@ public sealed partial class SuggestionCoordinator
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            var field = _focus.Refresh();
+            var field = RefreshAndCompare();
             if (field is null) return (null, false);
             if (HasPublished(field, wait, waited)) return (field, false);
             // Upstream abandons a replacement the host did not show rather than read the old text.
-            if (waited >= HostPublishCeilingMs) return (field, wait.RequiresTextChange && wait.Baseline is not null);
+            if (waited >= HostPublishCeilingMs)
+            {
+                return (field, wait.Shows is not null || (wait.RequiresTextChange && wait.Baseline is not null));
+            }
             await Task.Delay(TimeSpan.FromMilliseconds(interval), _clock, ct).ConfigureAwait(false);
             waited += interval;
             interval = HostPublishPollMs;
@@ -510,8 +516,9 @@ public sealed partial class SuggestionCoordinator
 
     private static bool HasPublished(FocusedField field, PublishWait wait, int waited)
     {
-        var (baseline, delta, typed, requiresTextChange, awaitsChange) = wait;
+        var (baseline, delta, typed, requiresTextChange, awaitsChange, shows) = wait;
         var preceding = field.PrecedingText;
+        if (shows is not null) return IsSameText(shows, preceding);
         bool textChanged = baseline is not null
             && SuggestionSessionReconciler.ComparisonNormalized(preceding)
                 != SuggestionSessionReconciler.ComparisonNormalized(baseline.PrecedingText);

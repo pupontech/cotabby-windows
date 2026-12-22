@@ -89,7 +89,7 @@ public sealed partial class SuggestionCoordinator
             await Task.Delay(SessionWatchInterval(shownAt), _clock).ConfigureAwait(false);
             try
             {
-                var live = _focus.Refresh();
+                var live = RefreshAndCompare();
                 var watching = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 Post(() =>
                 {
