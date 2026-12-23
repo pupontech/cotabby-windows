@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- More single-word typo fixes, ported from retype v0.3.9: wrong or stray neighbouring keys
+  (`coffew` → `coffee`, `havw` → `have`), more swapped letters (`nto` → `not`, `amde` → `made`), missing letters (`unque` → `unique`), three-key rollovers (`ohsuld` → `should`)
+  and spelling patterns (`updateing` → `updating`). They run after the existing rules, so every
+  earlier fix stays. Unlike retype, code names such as `fclose` keep their first letter.
+
+### Fixed
+
+- Hebrew abbreviations typed without gershayim (`שתפ` for `שת"פ`) are no longer rewritten into
+  other words.
+
 ## 0.8.7 — 2026-12-21
 
 ### Fixed

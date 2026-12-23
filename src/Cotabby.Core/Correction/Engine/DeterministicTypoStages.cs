@@ -124,13 +124,19 @@ public static class DeterministicTypoStages
 
     /// <summary>
     /// Runs retype's deterministic stages for a committed word core. Returns null when no stage
-    /// fires, leaving the word to the neural gate.
+    /// fires, leaving the word to the later stages.
     /// </summary>
     /// <param name="core">The word with outer punctuation removed, in its typed case.</param>
     /// <param name="low">The core for scoring: lowercase for US, unchanged for Hebrew.</param>
+    /// <param name="ambiguous">
+    /// True when a candidate was found but a rival is just as plausible, so no other single-word
+    /// rule should guess either.
+    /// </param>
     public static Fix? TryFix(
-        string layout, string core, string low, bool isTitle, double curZipf, TypoEngine engine)
+        string layout, string core, string low, bool isTitle, double curZipf, TypoEngine engine,
+        out bool ambiguous)
     {
+        ambiguous = false;
         if (layout is not ("us" or "il") || low.Length < 3 || low.Length > 48) return null;
 
         double Zipf(string word) => engine.Lexicon.SingleTokenZipf(word);
@@ -277,6 +283,7 @@ public static class DeterministicTypoStages
             if (layout == "us" && low.Length == 4 && curZipf == 0
                 && swapped.Contains(repetitionOrSwap.Word) && HasPlausibleDoubleSwap(low, repetitionOrSwap.Zipf, Zipf))
             {
+                ambiguous = true;
                 return null;
             }
 
@@ -289,6 +296,7 @@ public static class DeterministicTypoStages
                     if (Zipf(candidate) >= repetitionOrSwap.Zipf
                         && charLm.MeanLogProb(candidate) >= -2.35)
                     {
+                        ambiguous = true;
                         return null;
                     }
                 }

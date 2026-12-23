@@ -80,6 +80,13 @@ The engine ports live in `Correction/Engine/`:
   single-character omission, with retype's Zipf, competitor-gap and character-LM thresholds.
   The neural gate remains the last stage, so its golden-vector parity and the
   zero-false-positive posture are unchanged.
+- `SingleWordTypoStages` ports the single-word rules retype added later, from v0.3.9
+  (`detector_typo.rs`, commit `94901a9`). It runs on words `DeterministicTypoStages` left
+  undecided, and its MLP acceptance runs after the original neural gate abstains. It differs from
+  retype in two ways: a stray first letter is never dropped when that letter prefixes code names
+  (`fclose`), and a word that is valid on the other keyboard layout is only fixed when the target
+  is at least 2.5 Zipf more common. Contractions, spacing, sentence-context rules and the trailing
+  hyphen case (`proceeses-`) are not ported.
 
 `Correction/` now has `ICorrectionAdvisor`, `CorrectionAdvice`, `CorrectionDecision`, and
 `CorrectionSettings`. `CorrectionAdvisor` combines the retype engine with the existing
