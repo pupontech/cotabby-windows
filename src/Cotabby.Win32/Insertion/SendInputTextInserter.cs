@@ -81,6 +81,12 @@ public sealed class SendInputTextInserter : ITextInserter
         Task? restore = null;
         try
         {
+            if (deleteCount > 0 && text.Length > 0 && SyntheticKeys.CanType(text) && NotepadEdit.AppliesTo(target))
+            {
+                ct.ThrowIfCancellationRequested();
+                return ForegroundTarget.CanEdit(target, _focus is null ? target : _focus.Refresh())
+                    && NotepadEdit.TryReplace(target, deleteCount, text);
+            }
             string? before = ReadPreceding(target);
             if (before is not null && !EditRepair.StillBeforeCaret(target.PrecedingText, deleteCount, before))
             {
@@ -120,6 +126,7 @@ public sealed class SendInputTextInserter : ITextInserter
             _logger.LogInformation(
                 "Inserter (typed fix) {Len} chars target.pid={Pid} target.proc={Proc}",
                 text.Length, target.ProcessId, target.ProcessName);
+            if (NotepadEdit.AppliesTo(target)) return NotepadEdit.TryReplace(target, deleteCount, text);
             if (KeySender.SendReplace(EditRepair.BackspacesFor(target.PrecedingText, deleteCount), text)) return true;
             _logger.LogWarning("SendInput did not take all typed fix keys.");
             return false;

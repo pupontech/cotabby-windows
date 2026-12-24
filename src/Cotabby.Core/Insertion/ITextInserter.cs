@@ -22,7 +22,7 @@ public interface ITextInserter
 
     /// <summary>
     /// Does what <see cref="ReplaceAsync"/> does for text known from the keys typed, at once and
-    /// without reading the field. The caller holds the keys typed next. False, with nothing sent,
+    /// without a full field read. The caller holds the keys typed next. False, with nothing sent,
     /// when that is not possible, as while another edit is under way.
     /// </summary>
     bool TryReplaceTyped(FocusedField target, int deleteCount, string text) => false;

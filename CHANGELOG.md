@@ -12,6 +12,8 @@
 
 ### Fixed
 
+- In Windows 11 Notepad, short corrections replace the verified text in one undoable edit.
+  This avoids losing letters when Notepad receives backspaces and replacement keys together.
 - Correct but uncommon words such as `rook`, `trough`, `tart` and `latte` are no longer replaced by
   a more common word that looks like them, and hyphenated words such as `north-east` stay as typed.
 - A sentence with a curly apostrophe (`i’d like tot`) no longer hides the words before a typo.

@@ -16,15 +16,6 @@ internal static partial class ImeState
     private const int IME_CMODE_NATIVE = 0x0001;
     private const uint QueryTimeoutMs = 20;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct GUITHREADINFO
-    {
-        public int cbSize;
-        public int flags;
-        public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
-        public NativeMethods.RECT rcCaret;
-    }
-
     /// <summary>The input method's language when it is open in native mode, otherwise 0.</summary>
     public static int ConvertingLanguage()
     {
@@ -38,8 +29,8 @@ internal static partial class ImeState
             // Checked first, so other layouts skip the two messages to the input method.
             if ((language & 0x3FF) is not (0x04 or 0x11 or 0x12)) return 0;
 
-            var info = new GUITHREADINFO { cbSize = Marshal.SizeOf<GUITHREADINFO>() };
-            IntPtr focus = GetGUIThreadInfo(thread, ref info) && info.hwndFocus != IntPtr.Zero ? info.hwndFocus : foreground;
+            IntPtr focus = NativeMethods.FocusedWindow(thread);
+            if (focus == IntPtr.Zero) focus = foreground;
 
             IntPtr imeWindow = ImmGetDefaultIMEWnd(focus);
             if (imeWindow == IntPtr.Zero) return 0;
@@ -59,10 +50,6 @@ internal static partial class ImeState
             out IntPtr result) == IntPtr.Zero
             ? null
             : result.ToInt64();
-
-    [LibraryImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetGUIThreadInfo(uint threadId, ref GUITHREADINFO info);
 
     [LibraryImport("imm32.dll")]
     private static partial IntPtr ImmGetDefaultIMEWnd(IntPtr hwnd);

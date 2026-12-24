@@ -376,6 +376,7 @@ public sealed class UiaFocusTracker : IFocusTracker
             IsSecure = isSecure,
             HasSelection = hasSelection,
             FieldId = fieldId,
+            NativeWindowHandle = info.NativeWindowHandle,
             Label = label,
             HelpText = helpText,
             AutomationId = automationId,

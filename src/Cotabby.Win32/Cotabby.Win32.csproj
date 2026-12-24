@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Cotabby.Inference.Tests" />
     <ProjectReference Include="..\Cotabby.Core\Cotabby.Core.csproj" />
   </ItemGroup>
 

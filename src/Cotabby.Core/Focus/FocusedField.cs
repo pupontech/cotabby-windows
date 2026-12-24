@@ -61,6 +61,9 @@ public sealed record FocusedField
     /// </summary>
     public string FieldId { get; init; } = "";
 
+    /// <summary>Native control for this field, or zero when the host exposes none.</summary>
+    public nint NativeWindowHandle { get; init; }
+
     /// <summary>Accessible name of the field, usually its visible label or placeholder.</summary>
     public string Label { get; init; } = "";
 
