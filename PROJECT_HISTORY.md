@@ -36,7 +36,7 @@ The fork currently adds:
 ## Retype engine
 
 Typo correction uses the vendored offline Rust engine from
-[uriva/retype](https://github.com/uriva/retype) v0.3.4 (commit `1c2002fb`, MIT
+[uriva/retype](https://github.com/uriva/retype) v0.3.9 (commit `94901a9`, MIT
 License, Copyright (c) 2026 Uri Valevski). Sources live under
 `native/cotabby-retype` and build as `cotabby_retype.dll`, which C# calls
 through P/Invoke. Upstream network update checks, issue reporting, system-tray

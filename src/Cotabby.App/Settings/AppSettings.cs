@@ -70,7 +70,7 @@ public sealed class AppSettings
     public bool AddSpaceAfterAccept { get; set; }
     public AcceptanceGranularity AcceptanceMode { get; set; }
 
-    // Corrections (Rust retype v0.3.4)
+    // Corrections (Rust retype v0.3.9)
     public bool RetypeEnabled { get; set; } = true;
     public bool AutoSwitchKeyboardLayout { get; set; } = true;
     public bool SuppressCompletionsOnTypo { get; set; } = true;

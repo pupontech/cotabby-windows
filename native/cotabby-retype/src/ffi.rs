@@ -11,8 +11,9 @@ use std::ptr;
 use rustc_hash::FxHashSet;
 use serde::{Deserialize, Serialize};
 
-use crate::detector::LanguageDetector;
+use crate::detector::{LanguageDetector, TypoDecision};
 use crate::keycodes::{render_keystrokes, string_to_keystrokes, Layout};
+use crate::single_edit_rules::suggest_single_edit;
 
 pub struct RetypeEngine {
     detector: LanguageDetector,
@@ -89,6 +90,18 @@ impl EvaluateResponse {
             reason: String::new(),
         }
     }
+
+    fn typo(layout: Layout, td: TypoDecision, replaces_prev_word: bool) -> Self {
+        Self {
+            action: "typo".to_string(),
+            kind: td.kind,
+            from_text: td.from_text,
+            to_text: td.to_text,
+            replaces_prev_word,
+            reason: td.reason,
+            ..Self::none(layout)
+        }
+    }
 }
 
 fn infer_layout(word: &str, explicit: Option<&str>) -> Layout {
@@ -100,6 +113,18 @@ fn infer_layout(word: &str, explicit: Option<&str>) -> Layout {
     } else {
         Layout::Us
     }
+}
+
+/// Whether a sentence fix came from the engine's phrase rules rather than its sentence model.
+fn is_known_phrase(td: &TypoDecision) -> bool {
+    [
+        "typo:ctx(after:",
+        "typo:ctx(before:",
+        "typo:ctx(singular-poss:",
+        "typo:ctx(latin-abbr",
+    ]
+    .iter()
+    .any(|rule| td.reason.starts_with(rule))
 }
 
 fn collect_back_correctable(
@@ -208,6 +233,7 @@ pub fn evaluate(det: &LanguageDetector, req: &EvaluateRequest) -> EvaluateRespon
 
     // 2. Two-word space-shift, accidental-space merge, and contextual / lookahead / trigram typos
     // (matches `daemon.rs` order so lookahead fixes run before single-word minor typos).
+    let mut context_fix = None;
     if req.allow_context_and_space_fixes {
         if let Some(prev_word) = req.prev_word.as_deref().filter(|s| !s.is_empty()) {
             if let Some(prev_keys) = string_to_keystrokes(prev_word, layout) {
@@ -218,18 +244,7 @@ pub fn evaluate(det: &LanguageDetector, req: &EvaluateRequest) -> EvaluateRespon
                 };
 
                 if let Some(td) = det.suggest_space_shift_typo(&prev_keys, &keys, layout, prev_ctx_before) {
-                    return EvaluateResponse {
-                        action: "typo".to_string(),
-                        kind: td.kind,
-                        from_text: td.from_text,
-                        to_text: td.to_text,
-                        replaces_prev_word: true,
-                        back_correct_count: 0,
-                        back_correct_words: Vec::new(),
-                        from_layout: layout.as_str().to_string(),
-                        to_layout: layout.as_str().to_string(),
-                        reason: td.reason,
-                    };
+                    return EvaluateResponse::typo(layout, td, true);
                 }
 
                 if let Some(merged) = det.suggest_space_merge(prev_word, &req.word, layout) {
@@ -247,57 +262,34 @@ pub fn evaluate(det: &LanguageDetector, req: &EvaluateRequest) -> EvaluateRespon
                     };
                 }
 
-                if let Some((td, replaces_prev)) =
-                    det.suggest_context_typo(&prev_keys, &keys, layout, prev_ctx_before)
-                {
-                    return EvaluateResponse {
-                        action: "typo".to_string(),
-                        kind: td.kind,
-                        from_text: td.from_text,
-                        to_text: td.to_text,
-                        replaces_prev_word: replaces_prev,
-                        back_correct_count: 0,
-                        back_correct_words: Vec::new(),
-                        from_layout: layout.as_str().to_string(),
-                        to_layout: layout.as_str().to_string(),
-                        reason: td.reason,
-                    };
-                }
+                context_fix = det.suggest_context_typo(&prev_keys, &keys, layout, prev_ctx_before);
             }
         }
     }
 
-    // 3. Minor single-word typo correction (deterministic + neural CharGRU/TypoMLP/ContextGRU).
+    // Cotabby: a known phrase wins, then the word on its own, then the sentence model. Upstream
+    // asks the model before the word, which loses fixes the word alone gets right (`latetr`).
+    if let Some((td, replaces_prev)) = context_fix.take_if(|(td, _)| is_known_phrase(td)) {
+        return EvaluateResponse::typo(layout, td, replaces_prev);
+    }
+    if let Some(td) = suggest_single_edit(det, &keys, layout)
+        .or_else(|| det.suggest_minor_typo(&keys, layout, &[]))
+    {
+        return EvaluateResponse::typo(layout, td, false);
+    }
+    if let Some((td, replaces_prev)) = context_fix {
+        return EvaluateResponse::typo(layout, td, replaces_prev);
+    }
+
+    // 3. The rules that weigh a single word against the words before it.
     if let Some(td) = det.suggest_minor_typo(&keys, layout, &req.prev_context) {
-        return EvaluateResponse {
-            action: "typo".to_string(),
-            kind: td.kind,
-            from_text: td.from_text,
-            to_text: td.to_text,
-            replaces_prev_word: false,
-            back_correct_count: 0,
-            back_correct_words: Vec::new(),
-            from_layout: layout.as_str().to_string(),
-            to_layout: layout.as_str().to_string(),
-            reason: td.reason,
-        };
+        return EvaluateResponse::typo(layout, td, false);
     }
 
     // 4. Missing-space split (e.g. "inthe" -> "in the").
     if req.allow_context_and_space_fixes {
         if let Some(td) = det.suggest_missing_space_typo(&keys, layout) {
-            return EvaluateResponse {
-                action: "typo".to_string(),
-                kind: td.kind,
-                from_text: td.from_text,
-                to_text: td.to_text,
-                replaces_prev_word: false,
-                back_correct_count: 0,
-                back_correct_words: Vec::new(),
-                from_layout: layout.as_str().to_string(),
-                to_layout: layout.as_str().to_string(),
-                reason: td.reason,
-            };
+            return EvaluateResponse::typo(layout, td, false);
         }
     }
 
@@ -530,5 +522,106 @@ mod tests {
         req.allow_layout_switch = false;
         let res = evaluate(&det, &req);
         assert_ne!(res.action, "switch");
+    }
+
+    /// `before` is the sentence so far, whose last word is the one the user typed before `word`.
+    fn in_sentence(before: &str, word: &str) -> EvaluateRequest {
+        let words: Vec<String> = before.split_whitespace().map(str::to_string).collect();
+        let is_hebrew = word.chars().any(|c| ('\u{05d0}'..='\u{05ea}').contains(&c));
+        EvaluateRequest {
+            prev_word: words.last().cloned(),
+            prev_context: words,
+            layout: Some(if is_hebrew { "il" } else { "us" }.to_string()),
+            ..base_req(word)
+        }
+    }
+
+    #[test]
+    fn fixes_retype_0_3_9_reports() {
+        let det = load_detector();
+        for (before, word, expected) in [
+            ("is the", "blocerk", "blocker"),
+            ("confirm you", "relased", "released"),
+            ("too low and", "offten", "often"),
+            ("an intuition that", "yhou", "you"),
+            ("so", "ket's", "let's"),
+            ("i", "don'r", "don't"),
+            ("if", "theroughput", "throughput"),
+        ] {
+            let res = evaluate(&det, &in_sentence(before, word));
+            assert_eq!(res.to_text, expected, "{before} {word}: {res:?}");
+        }
+    }
+
+    #[test]
+    fn fixes_one_repeated_swapped_missing_or_wrong_letter() {
+        let det = load_detector();
+        for (word, expected) in [
+            ("oten", "often"),
+            ("signls", "signals"),
+            ("larest", "largest"),
+            ("refuseed", "refused"),
+            ("Refuseed,", "Refused,"),
+            ("superme", "supreme"),
+            ("lalow", "allow"),
+            ("lok", "look"),
+            ("מששום", "משום"),
+        ] {
+            let res = evaluate(&det, &EvaluateRequest { layout: None, ..base_req(word) });
+            assert_eq!(res.to_text, expected, "{word}: {res:?}");
+        }
+    }
+
+    #[test]
+    fn a_word_that_is_clear_by_itself_wins_over_the_sentence_model() {
+        let det = load_detector();
+        for (before, word, expected) in [
+            ("number and", "squarse", "squares"),
+            ("a musical", "ntation", "notation"),
+            ("the", "climats", "climates"),
+        ] {
+            let res = evaluate(&det, &in_sentence(before, word));
+            assert_eq!(res.to_text, expected, "{before} {word}: {res:?}");
+        }
+    }
+
+    #[test]
+    fn a_known_phrase_wins_over_the_word_alone() {
+        let det = load_detector();
+        let res = evaluate(&det, &in_sentence("thnk", "you"));
+        assert!(res.replaces_prev_word);
+        assert_eq!(res.to_text, "thank you");
+        let res = evaluate(&det, &in_sentence("i'd like", "tot"));
+        assert_eq!(res.to_text, "to");
+    }
+
+    #[test]
+    fn leaves_uncommon_and_hyphenated_words_alone() {
+        let det = load_detector();
+        for (before, word) in [
+            ("he moved his", "rook"),
+            ("the pig ate from the", "trough"),
+            ("she baked a", "tart"),
+            ("a cup of", "latte"),
+            ("wind from the", "north-east"),
+            ("in the", "theatre"),
+            ("what is the", "otp1"),
+            ("she said", "noooo"),
+        ] {
+            let res = evaluate(&det, &in_sentence(before, word));
+            assert_eq!(res.action, "none", "{before} {word}: {res:?}");
+        }
+    }
+
+    #[test]
+    fn single_letter_rules_leave_ignored_and_other_layout_words_alone() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("models");
+        let ignored = ["otp", "oten"].iter().map(|s| s.to_string()).collect();
+        let det = LanguageDetector::load(&dir, 2, ignored).expect("models load");
+        // `akuo` is the Hebrew word for hello, typed on the English layout.
+        for word in ["otp", "oten", "Oten", "akuo"] {
+            let keys = string_to_keystrokes(word, Layout::Us).unwrap();
+            assert!(suggest_single_edit(&det, &keys, Layout::Us).is_none(), "changed {word}");
+        }
     }
 }

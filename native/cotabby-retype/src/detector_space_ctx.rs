@@ -724,11 +724,11 @@ fn he_ctx_after_prev(l2: &str, l1: &str) -> Option<&'static str> {
 // String / Script / Typo Helpers (UTF-8 / Char-Safe)
 // ============================================================================
 
-fn has_non_prose_char(s: &str) -> bool {
+pub(crate) fn has_non_prose_char(s: &str) -> bool {
     s.chars().any(|c| NON_PROSE_CHARS.contains(c))
 }
 
-fn py_islower(s: &str) -> bool {
+pub(crate) fn py_islower(s: &str) -> bool {
     let mut has_cased = false;
     for c in s.chars() {
         if c.is_uppercase() {
@@ -754,7 +754,7 @@ fn py_isupper(s: &str) -> bool {
     has_cased
 }
 
-fn is_title_case(s: &str) -> bool {
+pub(crate) fn is_title_case(s: &str) -> bool {
     let mut chars = s.chars();
     let Some(first) = chars.next() else {
         return false;
@@ -778,7 +778,7 @@ fn is_camel_case(text: &str) -> bool {
         && chars[1..].iter().any(|c| c.is_ascii_uppercase())
 }
 
-fn capitalize_first(s: &str) -> String {
+pub(crate) fn capitalize_first(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut it = s.chars();
     if let Some(first) = it.next() {
@@ -790,7 +790,7 @@ fn capitalize_first(s: &str) -> String {
     out
 }
 
-fn strip_outer_punct_bounds(text: &str, layout: Layout) -> (usize, usize) {
+pub(crate) fn strip_outer_punct_bounds(text: &str, layout: Layout) -> (usize, usize) {
     let lead = match layout {
         Layout::Us => OUTER_LEAD_US,
         Layout::Il => OUTER_LEAD_IL,
@@ -821,12 +821,12 @@ fn strip_outer_punct_bounds(text: &str, layout: Layout) -> (usize, usize) {
     (start, end)
 }
 
-fn strip_outer_punct(text: &str, layout: Layout) -> &str {
+pub(crate) fn strip_outer_punct(text: &str, layout: Layout) -> &str {
     let (s, e) = strip_outer_punct_bounds(text, layout);
     &text[s..e]
 }
 
-fn is_clean_script_token(core: &str, layout: Layout) -> bool {
+pub(crate) fn is_clean_script_token(core: &str, layout: Layout) -> bool {
     if core.is_empty() {
         return false;
     }
@@ -886,7 +886,7 @@ fn compound_zipf(det: &LanguageDetector, word: &str, layout: Layout) -> f32 {
     best
 }
 
-fn is_common_prefix(det: &LanguageDetector, layout: Layout, word: &str) -> bool {
+pub(crate) fn is_common_prefix(det: &LanguageDetector, layout: Layout, word: &str) -> bool {
     let wf = det.wf(layout);
     for (w, z) in &wf.words {
         if *z < 3.2 {
@@ -1183,7 +1183,7 @@ fn resolve_oov(
 
     let w2z = &engine.index.word_to_zipf;
     let (split_z, split_a, split_b) = best_missing_space_split(typed, w2z);
-    if split_z >= 3.3 && !(layout == Layout::Us && (split_z < 5.0 || is_en_wn_swap56)) {
+    if split_z >= 3.3 && !(layout == Layout::Us && (split_z < 5.5 || is_en_wn_swap56)) {
         return None;
     }
     let has_spurious_split = layout == Layout::Us && split_z >= 3.3;
@@ -1241,6 +1241,18 @@ fn resolve_oov(
     let margin = nc1 - top2_nc;
     let nc_gain = nc1 - lp_typ;
 
+    // Never let a 2+-edit neural-oov candidate (e.g. `theroughput` -> `throughout`)
+    // override a clean 1-edit attested dictionary word (`throughput`) that only lost
+    // because it is rarer or OOV in the small ContextGRULM vocabulary.
+    if al1.dl_ops >= 2
+        && scored
+            .iter()
+            .skip(1)
+            .any(|(_, _, _, _, z, al)| al.dl_ops == 1 && *z >= 3.0 && al.cost + 0.35 <= al1.cost)
+    {
+        return None;
+    }
+
     // Protect lowercase missed-space merges of 'i' + attested English word
     if layout == Layout::Us
         && cur_z == 0.0
@@ -1297,18 +1309,18 @@ fn resolve_oov(
             return None;
         }
         let is_pure_omit = split_z < 4.6 && al1.dl_ops == 1 && al1.del_cnt == 1;
-        let is_pure_dbl = split_z < 4.6 && is_pure_dbl_rep;
+        let is_pure_dbl = split_z < 5.5 && is_pure_dbl_rep;
         let is_pure_swap = t_len >= 6
             && split_z < 4.6
             && al1.dl_ops == 1
             && (al1.swap_xhand + al1.swap_shand) == 1;
-        let is_pure_omit2 = t_len >= 7 && al1.dl_ops == 2 && al1.del_cnt == 2;
+        let is_pure_omit2 = t_len >= 7 && split_z < 5.0 && al1.dl_ops == 2 && al1.del_cnt == 2;
         if !(is_pure_omit || is_pure_dbl || is_pure_swap || is_pure_omit2) {
             return None;
         }
         let lp_split = ctx_lm.score_candidates(prev_words, &[split_a], &[split_b])[0];
         let min_split_gap = if is_pure_dbl {
-            5.0
+            if split_z >= 4.6 { 7.0 } else { 5.0 }
         } else if is_pure_omit && t_len == 4 && split_z < 4.2 {
             4.5
         } else if is_pure_omit2 {
@@ -1498,6 +1510,32 @@ fn resolve_oov(
         }
     }
 
+    // 4-char EN OOV -> 3-char ultra-high-frequency word via single adjacent-key insertion
+    // (e.g. `that yhou can` -> `that you can`).
+    if layout == Layout::Us
+        && cur_z == 0.0
+        && t_len == 4
+        && w1_len == 3
+        && al1.dl_ops == 1
+        && (al1.ins_adj + al1.ins_dbl_adj) == 1
+        && al1.cost <= 0.65
+        && z1 >= 6.0
+        && lp1 >= -7.0
+        && gain1 >= 10.0
+        && nc_gain >= 10.0
+        && margin >= 3.5
+    {
+        let dlm43 = lm.mean_log_prob(w1) - lm.mean_log_prob(typed);
+        if dlm43 >= 0.80 {
+            return Some(ContextSuggestion {
+                target: w1.clone(),
+                ctx_lp: lp1,
+                ctx_gain: gain1,
+                margin,
+            });
+        }
+    }
+
     // Guards
     if (t_len < 5 && !(is_he_webnoise || is_he_nonfinal_sofit)) || w1_len < 4 {
         return None;
@@ -1522,9 +1560,9 @@ fn resolve_oov(
         && (5..=6).contains(&t_len)
         && is_pure_dbl_rep
         && z1 >= 5.0
-        && lp1 >= -8.0
-        && gain1 >= 10.0
-        && nc_gain >= 10.0
+        && lp1 >= -9.5
+        && gain1 >= 7.0
+        && nc_gain >= 9.0
         && margin >= 5.0
     {
         let dlm_dbl = lm.mean_log_prob(w1) - lm.mean_log_prob(typed);
@@ -2946,20 +2984,28 @@ pub fn suggest_missing_space_typo(
             }
         }
 
-        // Leading 'a' + singular consonant-initial word ('ascene' -> 'a scene', 'afew' -> 'a few')
+        // Leading 'a' + singular consonant-initial word ('ascene' -> 'a scene', 'afew' -> 'a few', 'agood' -> 'a good')
+        let webnoise_leading_a = cur_z > 0.0 && cur_z <= 1.85 && low_len >= 5 && w_lm <= -2.45;
         if best.is_none()
             && !is_title
             && low_len >= 4
             && low.as_bytes()[0] == b'a'
             && !matches!(low.as_bytes()[1], b'a' | b'e' | b'i' | b'o' | b'u')
             && !low.ends_with('s')
-            && ((cur_z == 0.0 && low_len >= 5 && w_lm <= -2.25) || (cur_z <= 2.2 && w_lm <= -3.40))
+            && ((cur_z == 0.0 && low_len >= 5 && w_lm <= -2.25)
+                || (cur_z <= 2.2 && w_lm <= -3.40)
+                || webnoise_leading_a)
         {
             let b_la = &low[1..];
             let zb_la = wf.zipf(b_la);
-            let strict_short_a = cur_z > 0.0 || low_len == 4;
-            let min_zb_la = if strict_short_a { 5.2 } else { 4.8 };
-            let min_dlm_la = if strict_short_a { 0.80 } else { 0.05 };
+            let strict_short_a = (cur_z > 0.0 && w_lm <= -3.40) || low_len == 4;
+            let (min_zb_la, min_dlm_la) = if strict_short_a {
+                (5.2, 0.80)
+            } else if webnoise_leading_a {
+                (6.0, 0.30)
+            } else {
+                (4.8, 0.05)
+            };
             if zb_la >= min_zb_la {
                 let za_la = wf.zipf("a");
                 let dlm_la = ((lm.mean_log_prob("a") + lm.mean_log_prob(b_la) * b_la.len() as f32)
@@ -3778,7 +3824,9 @@ pub fn suggest_context_typo(
 
         // 3) Pillar 2 (Mode A): Generalized Neural ContextGRU-LM OOV/web-noise disambiguation (HE)
         if let Some(ctx_he) = det.ctx(Layout::Il) {
+            // Cotabby: both spellings of a compound are fine, so a hyphenated word is left alone.
             if l2.chars().count() >= 4
+                && !l2.contains('-')
                 && !ends_with_clause_punct(&w1)
                 && is_clean_script_token(&l1, Layout::Il)
                 && is_clean_script_token(&l2, Layout::Il)
@@ -4078,8 +4126,10 @@ pub fn suggest_context_typo(
         let prev_has_clean_en = prev_context_words
             .iter()
             .any(|w| !w.is_empty() && is_clean_script_token(&w.to_lowercase(), Layout::Us));
+        // Cotabby: both spellings of a compound are fine ("north-east"), so a hyphenated word is left alone.
         if py_islower(c2)
             && l2.len() >= 4
+            && !l2.contains('-')
             && !ends_with_clause_punct(&w1)
             && (is_clean_script_token(&l1, Layout::Us) || (w1_num && prev_has_clean_en))
             && is_clean_script_token(&l2, Layout::Us)

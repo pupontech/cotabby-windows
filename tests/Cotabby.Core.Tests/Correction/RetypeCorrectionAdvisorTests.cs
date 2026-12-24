@@ -50,6 +50,29 @@ public sealed class RetypeCorrectionAdvisorTests(NativeRetypeFixture fixture) : 
         }
     }
 
+    [Theory]
+    [InlineData("he moved his rook ")]
+    [InlineData("the pig ate from the trough ")]
+    [InlineData("she baked a tart ")]
+    [InlineData("a cup of latte ")]
+    [InlineData("wind from the north-east ")]
+    public void UncommonWords_AreLeftAlone(string text) =>
+        Assert.Equal(TypoGateAction.Proceed, Advise(text).Decision.Action);
+
+    [Theory]
+    [InlineData("that woudl ", "would ")]
+    [InlineData("thnk you ", "thank you ")]
+    [InlineData("it is oten ", "often ")]
+    [InlineData("confirm you relased ", "released ")]
+    [InlineData("i'd like tot ", "to ")]
+    [InlineData("i\u2019d like tot ", "to ")]
+    public void Slips_AreFixedInTheirSentence(string text, string replacement)
+    {
+        var advice = Advise(text);
+        Assert.Equal(TypoGateAction.ApplyCorrection, advice.Decision.Action);
+        Assert.Equal(replacement, advice.Replacement!.Value.ReplacementText);
+    }
+
     [Fact]
     public void Punctuation_OffersInsteadOfFixing()
     {

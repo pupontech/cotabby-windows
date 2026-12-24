@@ -17,7 +17,7 @@ public readonly record struct RetypeAdvice(
 }
 
 /// <summary>
-/// Adapts <see cref="IRetypeEngine"/> (Rust <c>uriva/retype</c> v0.3.4) to Cotabby's coordinator
+/// Adapts <see cref="IRetypeEngine"/> (Rust <c>uriva/retype</c> v0.3.9) to Cotabby's coordinator
 /// pipeline. Handles English/Hebrew minor typos, missing-space splits, space-shift merges,
 /// contextual real-word fixes, and optional automatic English/Hebrew keyboard layout switching.
 /// </summary>
@@ -73,8 +73,9 @@ public sealed class RetypeCorrectionAdvisor(
         {
             Mode = "committed",
             Word = current.Word,
-            PrevWord = prevWord,
-            PrevContext = prevContext,
+            // Editors turn a typed apostrophe into a curly one, which the engine does not know.
+            PrevWord = prevWord?.Replace('\u2019', '\''),
+            PrevContext = [.. prevContext.Select(word => word.Replace('\u2019', '\''))],
             Layout = activeLayout,
             EnabledLayouts = enabledLayouts,
             AllowTypoCorrection = allowTypos,

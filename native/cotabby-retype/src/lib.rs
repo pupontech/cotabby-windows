@@ -1,4 +1,4 @@
-//! Pure offline Rust engine vendored from `uriva/retype` v0.3.4 (MIT) with a C ABI (`ffi`)
+//! Pure offline Rust engine vendored from `uriva/retype` v0.3.9 (MIT) with a C ABI (`ffi`)
 //! for Cotabby for Windows. Network, tray, daemon, report, and update modules are intentionally
 //! omitted so all inference remains strictly local.
 
@@ -12,5 +12,6 @@ pub mod keyboard_align;
 pub mod keycodes;
 pub mod neural_lm;
 pub mod npy;
+pub mod single_edit_rules;
 pub mod typo_model;
 pub mod wordfreq;

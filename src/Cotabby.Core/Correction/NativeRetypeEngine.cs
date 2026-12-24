@@ -9,7 +9,7 @@ namespace Cotabby.Core.Correction;
 
 /// <summary>
 /// P/Invoke host for <c>cotabby_retype.dll</c> (vendored pure-offline Rust engine from
-/// <c>uriva/retype</c> v0.3.4). Loads models asynchronously on a background thread so startup
+/// <c>uriva/retype</c> v0.3.9). Loads models asynchronously on a background thread so startup
 /// never blocks the UI, and fails safely to <see cref="RetypeDecision.None"/> if native binaries
 /// or model assets are absent.
 /// </summary>

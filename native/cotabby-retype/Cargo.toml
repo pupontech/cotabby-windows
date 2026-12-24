@@ -1,8 +1,8 @@
 [package]
 name = "cotabby-retype"
-version = "0.3.4"
+version = "0.3.9"
 edition = "2021"
-description = "Offline Rust retype language-detection and neural typo-correction engine for Cotabby for Windows (vendored from uriva/retype v0.3.4, MIT)"
+description = "Offline Rust retype language-detection and neural typo-correction engine for Cotabby for Windows (vendored from uriva/retype v0.3.9, MIT)"
 license = "MIT"
 
 [lib]

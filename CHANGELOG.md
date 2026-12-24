@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The typo engine is now based on retype v0.3.9 (was v0.3.4). New fixes include `blocerk` to
+  `blocker`, `confirm you relased` to `released` and `ket's` to `let's`.
+- One missing, repeated, swapped or wrong letter is fixed more often: `oten`, `signls`, `refuseed`,
+  `superme`. On 744 made-up English slips the engine fixes 518 instead of 484 and picks a wrong
+  word 6 times instead of 13. On 471 Hebrew slips it fixes 127 instead of 114.
+
+### Fixed
+
+- Correct but uncommon words such as `rook`, `trough`, `tart` and `latte` are no longer replaced by
+  a more common word that looks like them, and hyphenated words such as `north-east` stay as typed.
+- A sentence with a curly apostrophe (`i’d like tot`) no longer hides the words before a typo.
+
 ## 0.9.3 (2026-12-22)
 
 ### Fixed

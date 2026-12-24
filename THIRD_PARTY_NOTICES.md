@@ -4,7 +4,7 @@
 
 `native/cotabby-retype` vendors the offline language-detection and neural
 typo-correction engine and model files from
-https://github.com/uriva/retype at `v0.3.4` (commit `1c2002fb`) and builds them
+https://github.com/uriva/retype at `v0.3.9` (commit `94901a9`) and builds them
 into `cotabby_retype.dll`. Upstream network update checks, issue reporting,
 system-tray UI, autostart, and OS hook daemon modules are omitted. The license
 is in `native/cotabby-retype/LICENSE-MIT`.
