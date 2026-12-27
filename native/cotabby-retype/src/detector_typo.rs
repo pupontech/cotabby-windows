@@ -462,7 +462,7 @@ pub(crate) fn pick_best(
     Some((best.to_string(), best_z, dlm))
 }
 
-fn has_dl1_rival(
+pub(crate) fn has_dl1_rival(
     chars: &[char],
     low: &str,
     target: &str,
@@ -906,29 +906,69 @@ fn suggest_minor_typo_inner(
     // trailing adjacent graze (`myt`->`my`), internal adjacent graze (`mty`->`my`).
     if clen == 3 {
         if cur_z <= 3.1 {
-            let mut best_swap: Option<(f32, String)> = None;
+            // Cotabby: let context decide between common swaps like "how" and "who".
+            let mut swap_cands: Vec<(f32, String)> = Vec::new();
             for i in 0..2 {
                 if chars[i] != chars[i + 1] {
                     let cand = splice_swap(&chars, i);
                     let cz = wf.zipf(&cand);
                     if cz >= 5.5 && cz >= cur_z + 2.8 {
-                        if best_swap.as_ref().map_or(true, |(bz, _)| cz > *bz) {
-                            best_swap = Some((cz, cand));
+                        if !swap_cands.iter().any(|(_, w)| w == &cand) {
+                            swap_cands.push((cz, cand));
                         }
                     }
                 }
             }
-            if let Some((cz, cand)) = best_swap {
-                return make_decision(
-                    layout,
-                    &raw,
-                    lead,
-                    core,
-                    trail,
-                    &cand,
-                    "swap",
-                    format!("typo:swap(z:{cur_z:.1}->{cz:.1})"),
-                );
+            if !swap_cands.is_empty() {
+                swap_cands.sort_by(|a, b| b.0.total_cmp(&a.0));
+                if swap_cands.len() == 1 || (swap_cands[0].0 - swap_cands[1].0) >= 1.3 {
+                    let (cz, ref cand) = swap_cands[0];
+                    return make_decision(
+                        layout,
+                        &raw,
+                        lead,
+                        core,
+                        trail,
+                        cand,
+                        "swap",
+                        format!("typo:swap(z:{cur_z:.1}->{cz:.1})"),
+                    );
+                } else if !prev_words.is_empty() {
+                    // Ambiguous 2-way 3-char swap (e.g. `hwo` -> `who`/`how`, `onw` -> `now`/`own`):
+                    // disambiguate with ContextGRU-LM rather than guessing blindly by Zipf.
+                    if let Some(ctx) = det.ctx(layout) {
+                        let cands = vec![
+                            lower.clone(),
+                            swap_cands[0].1.clone(),
+                            swap_cands[1].1.clone(),
+                        ];
+                        let sc = ctx.score_candidates(prev_words, &cands, &[]);
+                        if sc.len() == 3 {
+                            let (best_idx, best_lp, second_lp) = if sc[1] >= sc[2] {
+                                (0usize, sc[1], sc[2])
+                            } else {
+                                (1usize, sc[2], sc[1])
+                            };
+                            let gain = best_lp - sc[0];
+                            let margin = best_lp - second_lp;
+                            if best_lp >= -8.0 && margin >= 1.25 && gain >= 6.0 {
+                                let (_, ref cand) = swap_cands[best_idx];
+                                return make_decision(
+                                    layout,
+                                    &raw,
+                                    lead,
+                                    core,
+                                    trail,
+                                    cand,
+                                    "ctx",
+                                    format!(
+                                        "typo:swap-ctx(lp:{best_lp:.1}, gain:{gain:+.1}, m:{margin:+.1})"
+                                    ),
+                                );
+                            }
+                        }
+                    }
+                }
             }
         }
         if layout == Layout::Us && cur_z <= 3.35 {
@@ -2392,8 +2432,20 @@ fn suggest_minor_typo_inner(
             && US_LEAD_INS_PROTECTED.contains(chars[0])
             && pred.prob < threshold;
 
+        // Cotabby: allow one adjacent-key substitution below the global threshold
+        // only with independent character-model and frequency support.
+        let nearby = !is_title
+            && cur_z == 0.0
+            && split_z < 3.3
+            && pred.align.dl_ops == 1
+            && pred.align.sub_adj == 1
+            && pred.prob >= 0.82
+            && delta_lm >= 0.6
+            && pred.target_zipf >= 4.0
+            && !det.ignore_words.contains(&pred.target);
         if !lead_protected
             && (pred.prob >= threshold
+                || nearby
                 || strong_oov_1edit
                 || strong_oov_swap_or_double
                 || strong_oov_rot3

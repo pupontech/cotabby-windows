@@ -6,12 +6,14 @@
 
 - The typo engine is now based on retype v0.3.9 (was v0.3.4). New fixes include `blocerk` to
   `blocker`, `confirm you relased` to `released` and `ket's` to `let's`.
-- One missing, repeated, swapped or wrong letter is fixed more often: `oten`, `signls`, `refuseed`,
-  `superme`. On 744 made-up English slips the engine fixes 518 instead of 484 and picks a wrong
-  word 6 times instead of 13. On 471 Hebrew slips it fixes 127 instead of 114.
+- Cotabby fixes missing, repeated, swapped and nearby letters in words such as `oten`, `refuseed`,
+  `superme` and `fimished`. It checks competing spellings before changing a possible compound
+  or inflected word.
 
 ### Fixed
 
+- Cotabby leaves `tbh`, `sdk` and `otp` alone even when keyboard layout switching is enabled.
+- Ambiguous swaps such as `hwo` wait for sentence context to distinguish `how` from `who`.
 - In Windows 11 Notepad, short corrections replace the verified text in one undoable edit.
   This avoids losing letters when Notepad receives backspaces and replacement keys together.
 - Correct but uncommon words such as `rook`, `trough`, `tart` and `latte` are no longer replaced by

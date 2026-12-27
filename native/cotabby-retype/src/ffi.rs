@@ -614,6 +614,50 @@ mod tests {
     }
 
     #[test]
+    fn ambiguous_swaps_need_sentence_evidence() {
+        let det = load_detector();
+        for word in ["hwo", "onw", "fomr"] {
+            assert_eq!(evaluate(&det, &base_req(word)).action, "none", "{word}");
+        }
+        for (before, word, expected) in [
+            ("do not explain", "hwo", "how"),
+            ("on my", "onw", "own"),
+            ("right", "onw", "now"),
+        ] {
+            let res = evaluate(&det, &in_sentence(before, word));
+            assert_eq!(res.to_text, expected, "{before} {word}: {res:?}");
+        }
+    }
+
+    #[test]
+    fn competing_edits_and_shorthand_survive_both_layouts() {
+        let det = load_detector();
+        for word in [
+            "otp", "sdk", "tbh", "SDK", "tbh,", "baed", "sctors", "shippes",
+            "elates", "bilings", "gorilas", "blocage", "השירר", "כנונה",
+        ] {
+            let req = EvaluateRequest { layout: None, allow_layout_switch: true, ..base_req(word) };
+            let res = evaluate(&det, &req);
+            assert_eq!(res.action, "none", "{word}: {res:?}");
+        }
+    }
+
+    #[test]
+    fn supported_keyboard_slips_still_win() {
+        let det = load_detector();
+        for (word, expected) in [
+            ("fimished", "finished"),
+            ("preson", "person"),
+            ("בשיראל", "בישראל"),
+            ("באמתע", "באמצע"),
+        ] {
+            let req = EvaluateRequest { layout: None, allow_layout_switch: true, ..base_req(word) };
+            let res = evaluate(&det, &req);
+            assert_eq!(res.to_text, expected, "{word}: {res:?}");
+        }
+    }
+
+    #[test]
     fn single_letter_rules_leave_ignored_and_other_layout_words_alone() {
         let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("models");
         let ignored = ["otp", "oten"].iter().map(|s| s.to_string()).collect();

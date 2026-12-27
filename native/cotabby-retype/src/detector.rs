@@ -141,6 +141,10 @@ impl LanguageDetector {
         let typo_en = NoisyChannelTypoEngine::build(Layout::Us, &wf_en, Some(&mlp_en));
         let typo_he = NoisyChannelTypoEngine::build(Layout::Il, &wf_he, Some(&mlp_he));
 
+        // Cotabby: protect shorthand from both layout switches and typo edits.
+        let mut ignore_words = ignore_words;
+        ignore_words.extend(["tbh", "sdk", "otp"].map(String::from));
+
         Ok(Self {
             min_word_length: min_word_length.max(2),
             wf_en,

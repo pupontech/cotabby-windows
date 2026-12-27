@@ -1,6 +1,5 @@
 //! Cotabby's own single-word rules, on top of the vendored retype engine: one repeated, swapped,
-//! missing or wrong letter. Earlier retype versions had them with these thresholds and v0.3.9 asks
-//! for more evidence, which leaves ordinary slips such as `oten`, `signls` and `refuseed` alone.
+//! missing or wrong letter. These recover ordinary slips such as `oten`, `signls` and `refuseed`.
 //!
 //! They only see words on their own, so a word that is known, that reads as two joined words, or
 //! that could be meant for the other keyboard layout is left to the rest of the engine.
@@ -12,10 +11,10 @@ use crate::detector_space_ctx::{
     capitalize_first, has_non_prose_char, is_clean_script_token, is_common_prefix, is_title_case,
     py_islower, strip_outer_punct, strip_outer_punct_bounds,
 };
-use crate::detector_typo::{pick_best, splice_delete, splice_insert, splice_swap};
+use crate::detector_typo::{has_dl1_rival, pick_best, splice_delete, splice_insert, splice_swap};
 use crate::keyboard_align::alphabet_chars;
 use crate::keycodes::{render_keystrokes, KeyStroke, Layout};
-use crate::typo_model::{is_us_uk_spelling_twin, is_valid_morph_form};
+use crate::typo_model::{best_missing_space_split, is_us_uk_spelling_twin, is_valid_morph_form};
 
 /// First letters a Hebrew prefix may double ("ללמוד"), so a repeat there is no slip.
 const HEBREW_PROCLITIC_DOUBLES: &str = "בהלמוש";
@@ -124,6 +123,26 @@ impl Word<'_> {
         }
 
         if let Some(fix) = self.repeat_or_swap(&repeated, &swapped) {
+            // Possible inflections need a stronger signal when there is
+            // another common word a single edit away.
+            let (morph, compound) = self.word_forms();
+            if morph || compound {
+                if self.zipf != 0.0 || n < 5 {
+                    return None;
+                }
+                let uncommon = fix.zipf < 4.2;
+                if uncommon && fix.kind != "repeat" && fix.delta_lm < 0.60 {
+                    return None;
+                }
+                if (uncommon || (morph && fix.delta_lm < 0.50))
+                    && has_dl1_rival(
+                        &self.chars, &self.low, &fix.text, 3.5, &repeated, &swapped, &omitted,
+                        self.layout, self.det.wf(self.layout),
+                    )
+                {
+                    return None;
+                }
+            }
             // `neded` could be `ended` or `needed`, and `fomr` `form` or `from`: the sentence decides.
             let ambiguous = fix.kind == "swap" && self.is_us() && (self.has_omission_rival(&omitted, fix.zipf)
                 || (n == 4 && self.zipf == 0.0 && self.has_double_swap_rival(fix.zipf)));
@@ -183,8 +202,8 @@ impl Word<'_> {
         let (min_zipf, min_over, min_dlm): (f32, f32, f32) = match (self.is_us(), unknown) {
             (true, true) => match n {
                 ..=4 => (5.0, 2.8, 0.45),
-                5 => (4.8, 2.8, 0.40),
-                6 => (3.5, 2.8, 0.18),
+                5 => (4.8, 2.8, 0.45),
+                6 => (3.5, 2.8, 0.35),
                 _ => (2.9, 2.8, 0.18),
             },
             (true, false) if n <= 5 => (if n == 5 && !self.is_title { 5.9 } else { 6.0 }, 3.9, 0.60),
@@ -193,8 +212,57 @@ impl Word<'_> {
         };
         let fix = self.pick("omit", omitted, min_zipf, 1.3, min_over, min_dlm)?;
         let wf = self.det.wf(self.layout);
+        if self.is_us() && !self.supports_omission(&fix, omitted) {
+            return None;
+        }
         let rival = repeated.iter().chain(swapped).map(|w| wf.zipf(w)).fold(0.0, f32::max);
         (rival < (fix.zipf - 0.5).max(3.5)).then_some(fix)
+    }
+
+    /// Check candidate spellings only after a word has passed the cheaper filters.
+    fn word_forms(&self) -> (bool, bool) {
+        let words = &self.det.typo_engine(self.layout).index.word_to_zipf;
+        let morph = is_valid_morph_form(&self.low, self.layout, words, false);
+        let compound = self.zipf == 0.0 && best_missing_space_split(&self.low, words).0 >= 4.4;
+        (morph, compound)
+    }
+
+    fn supports_omission(&self, fix: &Fix, omitted: &FxHashSet<String>) -> bool {
+        if self.zipf > 0.0 {
+            return fix.delta_lm >= 0.75;
+        }
+        let n = self.chars.len();
+        let (morph, compound) = self.word_forms();
+        // Only relax the engine's usual frequency floor for internal omissions.
+        let floor = match n {
+            4 => 5.8,
+            6 => 4.3,
+            7 => 3.5,
+            _ => 3.1,
+        };
+        if fix.zipf >= floor && (!(morph || compound) || fix.zipf >= 4.3) {
+            return true;
+        }
+        if self.is_title || !fix.text.starts_with(self.chars[0]) || !fix.text.ends_with(self.chars[n - 1]) {
+            return false;
+        }
+        let wf = self.det.wf(self.layout);
+        if n == 4 && omitted.iter().any(|w| w != &fix.text && wf.zipf(w) >= 3.0) {
+            return false;
+        }
+        // A final plural s can follow a missing silent e. In that case the
+        // singular ("climate") is evidence for the plural ("climates").
+        let singular = fix.text.strip_suffix('s').filter(|stem| {
+            stem.strip_suffix('e').is_some_and(|root| self.low.strip_suffix('s') == Some(root))
+                && wf.zipf(stem) >= 4.0
+        });
+        if n >= 6 && fix.delta_lm < 0.75 && singular.is_none() {
+            return false;
+        }
+        let engine = self.det.typo_engine(self.layout);
+        !engine.retrieve_and_align(&self.low, 8).iter().any(|(w, z, al)| {
+            *z >= fix.zipf && al.dl_ops == 1 && al.sub_adj == 1 && Some(w.as_str()) != singular
+        })
     }
 
     /// The typo model's best candidate, when it is as sure as it was trained to be: `coolinh` -> `cooling`.
