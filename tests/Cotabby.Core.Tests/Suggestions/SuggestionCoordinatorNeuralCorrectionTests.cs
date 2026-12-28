@@ -55,6 +55,26 @@ public sealed class SuggestionCoordinatorNeuralCorrectionTests : CoordinatorHarn
     }
 
     [Fact]
+    public async Task PreviousWordTypo_IsFixedOnceTheNextWordSettlesIt()
+    {
+        Type("where ware you ");
+        await Eventually(() => Focus.Current!.Text == "where are you ", "the earlier word is fixed in place");
+        await Settled();
+        Assert.Equal("where are you ", Focus.Current!.Text);
+    }
+
+    [Fact]
+    public async Task PreviousWordTypo_IsOfferedAndAcceptedAsOneReplacement()
+    {
+        Coordinator.Settings = SuggestionSettings.Default with { Typos = new TypoGateSettings(true, true, false) };
+        Type("where ware you ");
+        await Shown("are you");
+        Assert.True(Overlay.ShowsCorrection);
+        Assert.True(Hook.Press(Keys.Tab()));
+        await Eventually(() => Focus.Current!.Text == "where are you ", "the offered phrase is replaced");
+    }
+
+    [Fact]
     public async Task NeuralHebrewTypo_IsFixedAutomaticallyByDefault()
     {
         Type("מחצחיק ");

@@ -41,6 +41,7 @@ public sealed class ModelCatalogTests : IDisposable
             Assert.True(model.ApproxSizeBytes > 0);
             Assert.True(model.ContextLength >= 2048);
         }
+        Assert.NotNull(ModelCatalog.FindById("qwen3-0.6b"));
         Assert.NotNull(ModelCatalog.FindById("granite-4.0-350m"));
         Assert.NotNull(ModelCatalog.FindById("qwen-2.5-0.5b"));
         Assert.NotNull(ModelCatalog.FindById("smollm2-360m"));

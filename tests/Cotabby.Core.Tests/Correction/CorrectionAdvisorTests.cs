@@ -136,6 +136,28 @@ public class CorrectionAdvisorTests(CorrectionEngineFixture fixture) : IClassFix
     }
 
     [Fact]
+    public void SentenceFixReplacesTheWordBeforeTheCommittedOne()
+    {
+        var advisor = new CorrectionAdvisor(fixture.Engine, new SpellingLanguageResolver());
+        var advice = advisor.Advise("So where ware you ", ["en"], Automatic, CorrectionSettings.Default);
+        Assert.Equal(CorrectionAction.ApplyCorrection, advice.Decision.Action);
+        Assert.Equal("ware you", advice.Decision.Word);
+        Assert.Equal("are you", advice.Decision.CorrectedWord);
+        Assert.Equal(new TypoCorrectionReplacement(9, "are you "), advice.Replacement);
+    }
+
+    [Theory]
+    [InlineData("where\nware you ")]
+    [InlineData("where ware  you ")]
+    [InlineData("where ware\nyou ")]
+    public void SentenceFixDoesNotReachAcrossLinesOrWideGaps(string text)
+    {
+        var advisor = new CorrectionAdvisor(fixture.Engine, new SpellingLanguageResolver());
+        Assert.Equal(CorrectionAction.Proceed,
+            advisor.Advise(text, ["en"], Automatic, CorrectionSettings.Default).Decision.Action);
+    }
+
+    [Fact]
     public void NoCommittedWordProceeds()
     {
         var advisor = new CorrectionAdvisor(fixture.Engine, new SpellingLanguageResolver());

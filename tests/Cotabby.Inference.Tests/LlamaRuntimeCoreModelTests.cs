@@ -1,5 +1,6 @@
 using System.Runtime.Intrinsics.X86;
 using System.Text.RegularExpressions;
+using Cotabby.Core.Support;
 using LLama;
 using LLama.Common;
 using LLama.Native;
@@ -130,6 +131,37 @@ public sealed partial class LlamaRuntimeCoreModelTests : IDisposable
         Assert.Equal(string.Empty, await generation);
     }
 
+    [ModelFact]
+    public async Task ConfidenceGatingStopsEarlyAndSuppressesStrictThreshold()
+    {
+        var log = new RecordingLogger();
+        using var core = NewCore(log);
+
+        // An impossible threshold (-0.0001 -> ~99.99% probability) rejects the first token cleanly.
+        var impossible = new LlamaGenerationOptions
+        {
+            MaxTokens = 10,
+            Confidence = new DecodeConfidenceThresholds(-0.0001f, -0.0001f, -0.0001f),
+        };
+        string rejected = await core.GenerateAsync(Text, impossible, CancellationToken.None);
+        Assert.Equal(string.Empty, rejected);
+        Assert.Equal("low_confidence_first", log.LastStop);
+
+        // Clear predictable prose and mid-word healing both produce completions under default thresholds.
+        var withDefaults = new LlamaGenerationOptions
+        {
+            MaxTokens = 16,
+            Confidence = DecodeConfidenceThresholds.Default,
+        };
+        string predictable = await core.GenerateAsync(
+            "Please let me know if you have any ", withDefaults, CancellationToken.None);
+        Assert.False(string.IsNullOrWhiteSpace(predictable));
+
+        string healed = await core.GenerateAsync(
+            "Thank you for your help with the enviro", withDefaults, CancellationToken.None);
+        Assert.False(string.IsNullOrWhiteSpace(healed));
+    }
+
     private LlamaRuntimeCore NewCore(ILogger logger) =>
         new(_weights, _weights.CreateContext(_parameters), logger);
 
@@ -159,6 +191,7 @@ public sealed partial class LlamaRuntimeCoreModelTests : IDisposable
     private sealed partial class RecordingLogger : ILogger
     {
         public int LastReuse { get; private set; } = -1;
+        public string LastStop { get; private set; } = string.Empty;
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -167,11 +200,17 @@ public sealed partial class LlamaRuntimeCoreModelTests : IDisposable
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            var match = ReusePattern().Match(formatter(state, exception));
+            string message = formatter(state, exception);
+            var match = ReusePattern().Match(message);
             if (match.Success) LastReuse = int.Parse(match.Groups[1].Value);
+            var stopMatch = StopPattern().Match(message);
+            if (stopMatch.Success) LastStop = stopMatch.Groups[1].Value;
         }
 
         [GeneratedRegex(@"reuse (\d+)/\d+")]
         private static partial Regex ReusePattern();
+
+        [GeneratedRegex(@"stop=([a-z_]+)\.")]
+        private static partial Regex StopPattern();
     }
 }

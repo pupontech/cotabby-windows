@@ -26,6 +26,12 @@ public sealed record LlamaGenerationOptions
     /// preset's lower bound, so a short sentence end does not cut a suggestion to one word.
     /// </summary>
     public int SentenceStopMinimumWords { get; init; }
+
+    /// <summary>
+    /// Optional log-probability thresholds that suppress low-confidence first tokens and stop
+    /// decoding early once continuation confidence drops.
+    /// </summary>
+    public DecodeConfidenceThresholds Confidence { get; init; }
 }
 
 /// <summary>
@@ -532,8 +538,11 @@ public sealed class LlamaRuntimeCore : IDisposable
             }
 
             var logits = handle.GetLogitsIth(lastLogitsIndex);
+            var confidence = options.Confidence;
+            bool wasHealing = !buffer.ReplayComplete;
+            float tokenLogProb = 0f;
             LLamaToken? token;
-            if (buffer.ReplayComplete)
+            if (!wasHealing)
             {
                 token = SelectToken(
                     logits, RepetitionGuard.BlockedTokens(sampledIds, NoRepeatNgramSize), options.SingleLine, scratch);
@@ -541,7 +550,8 @@ public sealed class LlamaRuntimeCore : IDisposable
             else
             {
                 // While the healed prefix replays, only tokens that reproduce its bytes compete.
-                token = SelectHealingToken(logits, buffer.RemainingReplay, options.SingleLine);
+                token = SelectHealingToken(
+                    logits, buffer.RemainingReplay, options.SingleLine, confidence.IsEnabled, out tokenLogProb);
             }
             if (token is null) { stopReason = "no_admissible_token"; break; }
 
@@ -549,6 +559,30 @@ public sealed class LlamaRuntimeCore : IDisposable
             if (chosen.IsEndOfGeneration(Vocab)) { stopReason = "eos"; break; }
 
             var piece = scratch.AsSpan(0, WritePiece(chosen, scratch));
+            if (confidence.IsEnabled)
+            {
+                bool producesVisible = !wasHealing
+                    || (piece.Length > buffer.RemainingReplay.Length && piece.StartsWith(buffer.RemainingReplay));
+                if (producesVisible)
+                {
+                    if (!wasHealing) tokenLogProb = DecodeConfidencePolicy.TokenLogProb(logits, (int)chosen);
+                    var visiblePiece = wasHealing ? piece[buffer.RemainingReplay.Length..] : piece;
+                    var verdict = DecodeConfidencePolicy.Evaluate(
+                        generatedText, visiblePiece, tokenLogProb, wasHealing, confidence);
+                    if (verdict == DecodeConfidenceVerdict.RejectFirstToken)
+                    {
+                        generatedText = string.Empty;
+                        stopReason = "low_confidence_first";
+                        break;
+                    }
+                    if (verdict == DecodeConfidenceVerdict.StopContinuation)
+                    {
+                        stopReason = "low_confidence_stop";
+                        break;
+                    }
+                }
+            }
+
             bool replayWasComplete = buffer.ReplayComplete;
             buffer.Append(piece);
             if (buffer.HasReplayMismatch)
@@ -685,17 +719,31 @@ public sealed class LlamaRuntimeCore : IDisposable
     }
 
     /// <summary>The highest-logit token that can reproduce the remaining healed prefix, or null.</summary>
-    private LLamaToken? SelectHealingToken(ReadOnlySpan<float> logits, ReadOnlySpan<byte> remainingReplay, bool singleLine)
+    private LLamaToken? SelectHealingToken(
+        ReadOnlySpan<float> logits,
+        ReadOnlySpan<byte> remainingReplay,
+        bool singleLine,
+        bool computeLogProb,
+        out float conditionalLogProb)
     {
+        conditionalLogProb = 0f;
         LLamaToken? best = null;
         float bestLogit = float.NegativeInfinity;
+        List<float>? candidateLogits = computeLogProb ? new List<float>(32) : null;
         foreach (int id in _healingVocabulary.MatchingTokens(remainingReplay, singleLine))
         {
-            if (best is null || logits[id] > bestLogit)
+            float v = logits[id];
+            candidateLogits?.Add(v);
+            if (best is null || v > bestLogit)
             {
                 best = (LLamaToken)id;
-                bestLogit = logits[id];
+                bestLogit = v;
             }
+        }
+        if (best is not null && candidateLogits is not null)
+        {
+            conditionalLogProb = DecodeConfidencePolicy.ConditionalLogProb(
+                CollectionsMarshal.AsSpan(candidateLogits), bestLogit);
         }
         return best;
     }

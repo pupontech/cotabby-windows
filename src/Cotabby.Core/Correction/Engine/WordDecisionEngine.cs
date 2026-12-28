@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cotabby.Core.Correction.Data;
+using Cotabby.Core.Correction.Models;
 
 namespace Cotabby.Core.Correction.Engine;
 
@@ -19,16 +20,61 @@ public sealed class WordDecisionEngine
 
     private readonly Func<string, TypoEngine?> _engineForLayout;
     private readonly Func<string, FrequencyLexicon?> _lexiconForLayout;
+    private readonly Func<string, ContextGruLanguageModel?> _contextForLayout;
 
+    /// <param name="contextForLayout">The sentence model, or null to decide each word on its own.</param>
     public WordDecisionEngine(
-        Func<string, TypoEngine?> engineForLayout, Func<string, FrequencyLexicon?> lexiconForLayout)
+        Func<string, TypoEngine?> engineForLayout, Func<string, FrequencyLexicon?> lexiconForLayout,
+        Func<string, ContextGruLanguageModel?>? contextForLayout = null)
     {
         _engineForLayout = engineForLayout;
         _lexiconForLayout = lexiconForLayout;
+        _contextForLayout = contextForLayout ?? (_ => null);
+    }
+
+    /// <summary>
+    /// Decides what to do with a committed word given the words before it on the same line. Known
+    /// phrases come first, then the word on its own, and the sentence model settles what is left.
+    /// Retype asks the sentence model before the word, which costs it fixes the word alone gets
+    /// right ("latetr"). A <see cref="WordDecision.BackCorrect"/> covers the word before the
+    /// committed one too, as "previous word".
+    /// </summary>
+    /// <param name="preceding">Earlier words, oldest first, each one space before the next.</param>
+    public WordDecision DecideInSentence(string layout, IReadOnlyList<string> preceding, string word)
+    {
+        if (string.IsNullOrEmpty(word) || layout is not ("us" or "il") || preceding.Count == 0
+            || _engineForLayout(layout) is not { } engine || _contextForLayout(layout) is not { } contextLm)
+        {
+            return DecideWord(layout, word);
+        }
+
+        string previous = preceding[^1];
+        string core = StripOuterPunct(word, layout);
+        double otherLayoutZipf = OtherLayoutZipf(core, layout);
+        bool isDeliberate = IsElongated(core)
+            || (layout == "il" && core.Length >= 3 && SingleWordTypoStages.IsUnmarkedHebrewAcronym(core, engine));
+        if (isDeliberate) return DecideWord(layout, word);
+        // Editors turn a typed apostrophe into a curly one, which the sentence model does not know.
+        var sentence = preceding.Select(text => text.Replace('\u2019', '\'')).ToList();
+        if (ContextTypoStages.TryPhraseFix(layout, previous, word, engine) is { } phrase) return ToDecision(phrase);
+        if (DecideWord(layout, word) is WordDecision.TypoFix alone) return alone;
+        return ContextTypoStages.TryFix(
+                layout, sentence.SkipLast(1).ToList(), previous, word, otherLayoutZipf, engine, contextLm) is { } fix
+            ? ToDecision(fix)
+            : Decide(layout, word, sentence, contextLm);
+
+        WordDecision ToDecision(ContextFix found) => found.ReplacesPrevious
+            ? new WordDecision.BackCorrect($"{previous} {word}", $"{found.Text} {word}", found.Reason)
+            : new WordDecision.TypoFix(
+                layout, word, found.Text, "ctx", found.Reason, found.Zipf,
+                PhysicalKeymap.StringToKeys(found.Text, layout) ?? []);
     }
 
     /// <summary>Decides what to do with one committed word in the given layout ("us" or "il").</summary>
-    public WordDecision DecideWord(string layout, string word)
+    public WordDecision DecideWord(string layout, string word) => Decide(layout, word, [], null);
+
+    private WordDecision Decide(
+        string layout, string word, IReadOnlyList<string> preceding, ContextGruLanguageModel? contextLm)
     {
         if (string.IsNullOrEmpty(word) || layout is not ("us" or "il")) return WordDecision.KeepDecision;
         var engine = _engineForLayout(layout);
@@ -54,12 +100,7 @@ public sealed class WordDecisionEngine
         }
 
         // Preserve intentional 4+ trailing elongations ("noooo", "חחחח").
-        if (core.Length >= 4 && char.ToLowerInvariant(core[^1]) == char.ToLowerInvariant(core[^2])
-            && char.ToLowerInvariant(core[^2]) == char.ToLowerInvariant(core[^3])
-            && char.ToLowerInvariant(core[^3]) == char.ToLowerInvariant(core[^4]))
-        {
-            return WordDecision.KeepDecision;
-        }
+        if (IsElongated(core)) return WordDecision.KeepDecision;
 
         bool isTitle = false;
         bool strictlyLower = false;
@@ -108,7 +149,7 @@ public sealed class WordDecisionEngine
         // The neural noisy-channel layer only runs on strictly lowercase cores; Title-case
         // fixes come from the deterministic stages above.
         if (!strictlyLower) return WordDecision.KeepDecision;
-        if (low.Length < 4) return WordDecision.KeepDecision;
+        if (low.Length < 4) return InSentence();
 
         bool isProperPrefix = engine.Lexicon.IsCommonPrefix(low);
         var pred = curZipf < 2.2 ? engine.Suggest(low, curZipf, isProperPrefix, otherLayoutZipf) : null;
@@ -117,7 +158,7 @@ public sealed class WordDecisionEngine
             return tryNewerRules && SingleWordTypoStages.TryNeuralFix(layout, low, curZipf, engine) is { } wrongKey
                 && wrongKey.Zipf >= minFixZipf
                 ? BuildFix(layout, word, core, wrongKey)
-                : WordDecision.KeepDecision;
+                : InSentence();
         }
 
         double curLm = engine.CharLm.MeanLogProb(low);
@@ -127,6 +168,17 @@ public sealed class WordDecisionEngine
         string reason = string.Create(CultureInfo.InvariantCulture,
             $"typo:{kind}(z:{curZipf:0.0}->{pred.TargetZipf:0.0}, Δlm:{deltaLm:+0.00;-0.00;0.00})");
         return BuildFix(layout, word, core, new DeterministicTypoStages.Fix(pred.Target, kind, reason, pred.TargetZipf));
+
+        // The word alone settled nothing, so its fit with the words before it decides.
+        WordDecision InSentence()
+        {
+            if (contextLm is null) return WordDecision.KeepDecision;
+            var fix = ContextTypoStages.TryBorderlineFix(layout, low, curZipf, preceding, engine, contextLm)
+                ?? ContextTypoStages.TryRealWordFix(layout, low, curZipf, preceding, engine, contextLm);
+            return fix is { } found && found.Zipf >= minFixZipf
+                ? BuildFix(layout, word, core, found)
+                : WordDecision.KeepDecision;
+        }
     }
 
     /// <summary>Swaps the core of <paramref name="word"/> for a fix, keeping outer punctuation.</summary>
@@ -154,6 +206,9 @@ public sealed class WordDecisionEngine
         string lookup = otherLayout == "us" ? otherCore.ToLowerInvariant() : otherCore;
         return otherLexicon.SingleTokenZipf(lookup);
     }
+
+    private static bool IsElongated(string core) =>
+        core.Length >= 4 && core[^4..].All(c => char.ToLowerInvariant(c) == char.ToLowerInvariant(core[^1]));
 
     internal static string StripOuterPunct(string text, string layout)
     {
@@ -191,7 +246,7 @@ public sealed class WordDecisionEngine
         return true;
     }
 
-    private static bool IsPythonLower(string text)
+    internal static bool IsPythonLower(string text)
     {
         bool hasCased = false;
         foreach (var rune in text.EnumerateRunes())

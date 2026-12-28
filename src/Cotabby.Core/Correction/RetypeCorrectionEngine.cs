@@ -18,6 +18,7 @@ public sealed class RetypeCorrectionEngine
     private readonly CorrectionModelSet _models;
     private readonly ConcurrentDictionary<string, TypoEngine> _engines = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Task> _builds = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ContextGruLanguageModel> _contexts = new(StringComparer.Ordinal);
     private bool _started;
 
     public RetypeCorrectionEngine(string? resourceDirectory = null)
@@ -26,7 +27,8 @@ public sealed class RetypeCorrectionEngine
         _models.LayoutLoaded += OnLayoutLoaded;
         Decisions = new WordDecisionEngine(
             layout => TryGetEngine(layout),
-            layout => _models.TryGet(layout)?.Lexicon);
+            layout => _models.TryGet(layout)?.Lexicon,
+            layout => _contexts.TryGetValue(layout, out var context) ? context : null);
     }
 
     public CorrectionModelSet Models => _models;
@@ -68,6 +70,9 @@ public sealed class RetypeCorrectionEngine
             var engine = new TypoEngine(layout, models.CharLm, models.TypoMlp, models.Lexicon);
             _ = engine.Index; // Build the skip-bigram index now, still off the hook thread.
             _engines[layout] = engine;
+            // Single words are ready now. The sentence rules join once their model is read, and a
+            // failure here leaves the single-word rules working.
+            _contexts[layout] = models.ContextLm;
         }
         catch (Exception ex)
         {

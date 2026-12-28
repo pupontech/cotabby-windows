@@ -18,6 +18,9 @@ public sealed class CorrectionAdvisor(RetypeCorrectionEngine retype, SpellingLan
     private static readonly SpellingDictionaryLanguage[] SupportedLanguages =
         [SpellingDictionaryLanguage.English, SpellingDictionaryLanguage.Hebrew];
 
+    /// <summary>The sentence model reads six words, the last of which may itself be corrected.</summary>
+    private const int MaxPrecedingWords = 6;
+
     private readonly SpellingLanguageResolver _resolver = resolver ?? new SpellingLanguageResolver();
 
     public CorrectionAdvice Advise(
@@ -34,10 +37,15 @@ public sealed class CorrectionAdvisor(RetypeCorrectionEngine retype, SpellingLan
             string layout = resolved == SpellingDictionaryLanguage.English ? LayoutCodes.Us : LayoutCodes.Il;
             if (retype.IsReady(layout))
             {
-                var decision = retype.Decisions.DecideWord(layout, current.Word);
-                if (decision is WordDecision.TypoFix fix)
+                var preceding = CaretWordContext.WordsBefore(precedingText, current, MaxPrecedingWords);
+                switch (retype.Decisions.DecideInSentence(layout, preceding, current.Word))
                 {
-                    return BuildTypoFix(precedingText, current.Word, current.Delimiter, fix.ToText, fix.Kind, fix.Reason, settings);
+                    case WordDecision.TypoFix fix:
+                        return BuildTypoFix(
+                            precedingText, current.Word, current.Delimiter, fix.ToText, fix.Kind, fix.Reason, settings);
+                    case WordDecision.BackCorrect fix:
+                        return BuildTypoFix(
+                            precedingText, fix.FromText, current.Delimiter, fix.ToText, "ctx", fix.Reason, settings);
                 }
             }
         }

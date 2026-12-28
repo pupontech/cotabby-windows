@@ -8,6 +8,11 @@
   (`coffew` → `coffee`, `havw` → `have`), more swapped letters (`nto` → `not`, `amde` → `made`), missing letters (`unque` → `unique`), three-key rollovers (`ohsuld` → `should`)
   and spelling patterns (`updateing` → `updating`). They run after the existing rules, so every
   earlier fix stays. Unlike retype, code names such as `fclose` keep their first letter.
+- Typo fixes that read the sentence, ported from retype v0.3.9 with its bundled context model:
+  `that woudl` → `would`, `how can we slve` → `solve`, `i'd like tot` → `to`. The word before the
+  one just typed can be fixed too, once the next word settles it (`thnk you` → `thank you`,
+  `where ware you` → `where are you`). Unlike retype, single-word fixes come first, and correct
+  but uncommon words such as `rook` and `trough` need stronger evidence before they change.
 
 ### Fixed
 

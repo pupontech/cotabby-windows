@@ -67,6 +67,15 @@ public static class ModelCatalog
         },
         new CotabbyModel
         {
+            Id = "qwen3-0.6b",
+            DisplayName = "Qwen3 0.6B",
+            Subtitle = "Dense base, fast KV prefix reuse on CPU/iGPU · 378 MB",
+            DownloadUrl = HfUrl("mradermacher/Qwen3-0.6B-Base-i1-GGUF", "Qwen3-0.6B-Base.i1-Q4_K_M.gguf"),
+            ApproxSizeBytes = 396_705_184,
+            ContextLength = 4096,
+        },
+        new CotabbyModel
+        {
             Id = "granite-4.0-350m",
             DisplayName = "Granite 4.0 350M",
             Subtitle = "Ultra-light IBM dense base, fast prefix reuse · 279 MB",

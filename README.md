@@ -103,6 +103,7 @@ The local engine runs GGUF *base* models through [llama.cpp](https://github.com/
 | SmolLM2 135M | `smollm2-135m` | `SmolLM2-135M.Q8_0.gguf` | ~138 MB | 4096 | [Hugging Face](https://huggingface.co/mradermacher/SmolLM2-135M-GGUF) |
 | Granite 4.0 350M | `granite-4.0-350m` | `granite-4.0-350m-base-Q6_K.gguf` | ~279 MB | 4096 | [Hugging Face](https://huggingface.co/ibm-granite/granite-4.0-350m-base-GGUF) |
 | SmolLM2 360M | `smollm2-360m` | `SmolLM2-360M.Q6_K.gguf` | ~350 MB | 4096 | [Hugging Face](https://huggingface.co/mradermacher/SmolLM2-360M-GGUF) |
+| Qwen3 0.6B | `qwen3-0.6b` | `Qwen3-0.6B-Base.i1-Q4_K_M.gguf` | ~378 MB | 4096 | [Hugging Face](https://huggingface.co/mradermacher/Qwen3-0.6B-Base-i1-GGUF) |
 | Qwen 2.5 0.5B | `qwen-2.5-0.5b` | `Qwen2.5-0.5B.Q4_K_M.gguf` | ~379 MB | 4096 | [Hugging Face](https://huggingface.co/mradermacher/Qwen2.5-0.5B-GGUF) |
 | Cotabby Nano | `tabby-2-nano` | `Qwen3.5-0.8B-Base.i1-Q6_K.gguf` | ~0.6 GB | 4096 | [Hugging Face](https://huggingface.co/mradermacher/Qwen3.5-0.8B-Base-i1-GGUF) |
 | Cotabby Mini (default) | `tabby-2-mini` | `Qwen3.5-2B-Base.i1-Q4_K_M.gguf` | ~1.3 GB | 4096 | [Hugging Face](https://huggingface.co/mradermacher/Qwen3.5-2B-Base-i1-GGUF) |

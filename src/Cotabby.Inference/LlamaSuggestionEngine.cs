@@ -158,10 +158,16 @@ public sealed class LlamaSuggestionEngine : ISuggestionEngine
             request,
             PromptTokenBudget.ForRequest(PromptTokenBudget.Configured(core.ContextWindowTokens), request.MaxTokens));
 
+    private static bool ConfidenceGatingEnabled =>
+        !string.Equals(Environment.GetEnvironmentVariable("COTABBY_CONFIDENCE_GATING"), "0", StringComparison.Ordinal);
+
     private static LlamaGenerationOptions OptionsFor(SuggestionRequest request) => new()
     {
         MaxTokens = request.MaxTokens,
         SingleLine = request.SingleLine,
         SentenceStopMinimumWords = request.WordRange?.LowWords ?? 0,
+        Confidence = ConfidenceGatingEnabled
+            ? DecodeConfidenceThresholds.Default
+            : DecodeConfidenceThresholds.Disabled,
     };
 }

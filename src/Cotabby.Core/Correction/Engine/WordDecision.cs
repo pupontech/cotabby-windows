@@ -34,7 +34,10 @@ public abstract record WordDecision
         double Margin,
         double ToZipf) : WordDecision;
 
-    /// <summary>Replace the previous word(s) together with the current one (later phase).</summary>
+    /// <summary>
+    /// Replace the word before the committed one. Both texts hold the two words with one space
+    /// between them, and the committed word is the same in each.
+    /// </summary>
     public sealed record BackCorrect(
         string FromText,
         string ToText,

@@ -85,8 +85,21 @@ The engine ports live in `Correction/Engine/`:
   undecided, and its MLP acceptance runs after the original neural gate abstains. It differs from
   retype in two ways: a stray first letter is never dropped when that letter prefixes code names
   (`fclose`), and a word that is valid on the other keyboard layout is only fixed when the target
-  is at least 2.5 Zipf more common. Contractions, spacing, sentence-context rules and the trailing
-  hyphen case (`proceeses-`) are not ported.
+  is at least 2.5 Zipf more common. Contractions, spacing and the trailing hyphen case (`proceeses-`)
+  are not ported.
+- `ContextPhraseTables`, `ContextWordResolver` and `ContextTypoStages` port the sentence rules from
+  the same version (`detector_space_ctx.rs` and the context fallbacks in `detector_typo.rs`) on top
+  of `ContextGruLanguageModel`. `WordDecisionEngine.DecideInSentence` takes up to six words before
+  the committed one. `CaretWordContext.WordsBefore` supplies them and stops at a line start or any
+  gap wider than one space. A `BackCorrect` replaces the previous word and the committed one as a
+  single edit. The context model loads after the single-word engine is ready, so a slow or failed
+  load only leaves the sentence rules off.
+  They differ from retype in three ways: a single-word fix wins over the sentence model, which
+  otherwise overrules correct fixes (`latetr`); an uncommon real word (Zipf 2.0 to 3.5) needs a gain
+  of 10.0 instead of 5.5, because 5.5 rewrote correct words (`rook` to `room`, `trough` to
+  `through`); and hyphenated words are left alone. Not ported: the short-key graze rule, which needs
+  key timing, and the `e,g,` and `w.g.` rules, because a token with inner punctuation never commits
+  as a word.
 
 `Correction/` now has `ICorrectionAdvisor`, `CorrectionAdvice`, `CorrectionDecision`, and
 `CorrectionSettings`. `CorrectionAdvisor` combines the retype engine with the existing

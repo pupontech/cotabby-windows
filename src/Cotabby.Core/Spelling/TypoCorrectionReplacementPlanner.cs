@@ -22,7 +22,7 @@ public static class TypoCorrectionReplacementPlanner
         var correction = correctedWord.Trim();
         if (correction.Length == 0 || correction == expectedTypo
             || CaretWordContext.CommittedWordIn(precedingText) is not { } live
-            || live.Word != expectedTypo
+            || !EndsWithTypo(precedingText[..^live.Delimiter.Length], live.Word, expectedTypo)
             || (requiresTrailingSpace && live.Delimiter != " "))
         {
             return null;
@@ -30,5 +30,17 @@ public static class TypoCorrectionReplacementPlanner
 
         return new TypoCorrectionReplacement(
             (expectedTypo + live.Delimiter).Length, correction + live.Delimiter);
+    }
+
+    /// <summary>
+    /// True when the text ends with the typo. It is the word just committed, or that word and the
+    /// one before it when the fix is in the earlier one.
+    /// </summary>
+    private static bool EndsWithTypo(string text, string word, string typo)
+    {
+        if (word == typo) return true;
+        int space = typo.IndexOf(' ');
+        return space > 0 && typo[(space + 1)..] == word && text.EndsWith(typo, StringComparison.Ordinal)
+            && (text.Length == typo.Length || char.IsWhiteSpace(text[text.Length - typo.Length - 1]));
     }
 }

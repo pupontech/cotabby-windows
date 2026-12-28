@@ -13,6 +13,7 @@ public static class CaretWordContext
     private const string ProseOpeners = "(\"'“‘«‹";
     private const string Connectors = "'’-";
     private const string CommittingPunctuation = ",;:!?";
+    private const int MaxSentenceChars = 400;
 
     public readonly record struct CommittedWord(string Word, string Delimiter);
 
@@ -68,6 +69,26 @@ public static class CaretWordContext
             return null;
         }
         return new CommittedWord(word, delimiter);
+    }
+
+    /// <summary>
+    /// The words before <paramref name="committed"/>, oldest first, at most <paramref name="count"/>.
+    /// It stops at the start of the line and at any gap other than one plain space, so text the
+    /// writer laid out apart from the sentence is not read as part of it.
+    /// </summary>
+    public static IReadOnlyList<string> WordsBefore(string text, CommittedWord committed, int count)
+    {
+        var words = new List<string>(count);
+        // This runs on every space, so a long document is cut to the part that can hold the words.
+        text = text[Math.Max(0, text.Length - MaxSentenceChars)..];
+        int end = text.Length - committed.Delimiter.Length - committed.Word.Length;
+        while (words.Count < count && end >= 2 && text[end - 1] == ' ' && !char.IsWhiteSpace(text[end - 2]))
+        {
+            string word = CurrentWordExtractor.TrailingToken(text[..(end - 1)]);
+            words.Insert(0, word);
+            end -= 1 + word.Length;
+        }
+        return words;
     }
 
     internal static bool IsConnector(Grapheme character) => character.IsAnyOf(Connectors);
