@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.9.5 (2026-12-28)
+
+### Added
+
+- **Engine & Model → Faster Local Suggestions** for private local or LAN servers: keeps full
+  14,000-character document context while cutting suggestion latency on Ollama and local endpoints.
+- Automatic one-time `/api/version` detection for private endpoints; confirmed Ollama servers use
+  native `/api/generate` (`raw: true`, `keep_alive: -1`, greedy sampling, stop sequences, and
+  trailing-space BPE handling) so hybrid SSM and KV caches reuse evaluated prefixes across
+  keystrokes instead of rolling back at chat turn suffixes. Public endpoints are never probed.
+- Focus prompt prewarming (`num_predict: 1`) on local Ollama servers so the first suggestion in a
+  newly focused long document starts from a warm cache.
+
+### Changed
+
+- Private fast local endpoints now enable live typing lookahead (`PredictAheadWhileTyping`) and
+  pace debouncing by time-to-first-text (`0–25 ms` on fast servers) instead of total generation
+  duration.
+- Fast local endpoints skip speculative offer-time continuation prefetching so unaccepted guesses
+  do not contend with or evict the server's active KV/SSM cache slot, while still prefetching when
+  the user types through or accepts a suggestion.
+- OpenAI-compatible JSON serialization now preserves UTF-8 multilingual text without `\uXXXX`
+  escaping and buffers request bodies only on redirect replays.
+
+### Fixed
+
+- Streaming partial throttling no longer stalls the first completed word behind a 50 ms window
+  consumed by an unrenderable first token fragment.
+
 ## 0.9.4 (2026-12-28)
 
 ### Added

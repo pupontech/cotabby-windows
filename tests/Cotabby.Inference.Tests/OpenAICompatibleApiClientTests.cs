@@ -152,6 +152,28 @@ public class OpenAICompatibleApiClientTests : IDisposable
     }
 
     [Fact]
+    public async Task Generation_ReplaysTheSameUtf8JsonOnSameOriginTemporaryRedirect()
+    {
+        const string prompt = "שלום \"world\"\n";
+        _server.Respond(_ => _server.Requests.Count == 1
+            ? new HttpResponseMessage(HttpStatusCode.TemporaryRedirect)
+            {
+                Headers = { Location = new Uri("/v1/alternate", UriKind.Relative) },
+            }
+            : StubHttpMessageHandler.Sse("data: {\"choices\":[{\"text\":\" hi\"}]}\n\ndata: [DONE]\n\n"));
+
+        Assert.Equal(" hi", await _client.GenerateAsync(Configuration(mode: Mode.Completions), null, prompt, Options));
+        Assert.Equal(2, _server.Requests.Count);
+        var replay = _server.Requests[1];
+        Assert.Equal(HttpMethod.Post, replay.Method);
+        Assert.Equal("application/json", replay.ContentType);
+        Assert.Equal("text/event-stream", replay.Accept);
+        Assert.Equal(_server.Requests[0].Body, replay.Body);
+        Assert.Contains("שלום", replay.Body);
+        Assert.Equal(prompt, replay.Json.GetProperty("prompt").GetString());
+    }
+
+    [Fact]
     public async Task ChatGeneration_PostsSystemAndUserMessagesAndReadsDeltaContent()
     {
         _server.Respond(_ => StubHttpMessageHandler.Sse(
@@ -205,6 +227,135 @@ public class OpenAICompatibleApiClientTests : IDisposable
     {
         Assert.False(await _client.PreloadDefaultOllamaModelAsync(Configuration("https://models.example.com/v1"), null));
         Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public async Task FastLocalOllama_ProbesVersionOnceAndStreamsRawGenerateWithTrimmedSpace()
+    {
+        _server.Responder = (req, _) =>
+        {
+            if (req.Url.EndsWith("/api/version", StringComparison.Ordinal))
+            {
+                return Task.FromResult(StubHttpMessageHandler.Json("""{"version":"0.40.21"}"""));
+            }
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    "{\"response\":\" next\",\"done\":false}\n" +
+                    "{\"response\":\" words\",\"done\":false}\n" +
+                    "{\"response\":\"\",\"done\":true}\n"),
+            });
+        };
+
+        var config = Configuration("http://192.168.1.27:11434/v1", Mode.ChatCompletions, "qwen3.8:9b");
+        var partials = new List<string>();
+        var first = await _client.GenerateAsync(
+            config, null, "Hello world ", Options, onPartialRawText: partials.Add, fastLocalEndpoint: true, singleLine: true);
+        var second = await _client.GenerateAsync(
+            config, null, "Hello world next", Options, fastLocalEndpoint: true, singleLine: true);
+
+        Assert.Equal(" next words", first);
+        Assert.Equal(" next words", second);
+        Assert.Equal([" next", " next words"], partials);
+        // /api/version probed once, then two /api/generate calls.
+        Assert.Equal(
+            [
+                "http://192.168.1.27:11434/api/version",
+                "http://192.168.1.27:11434/api/generate",
+                "http://192.168.1.27:11434/api/generate",
+            ],
+            _server.Requests.Select(r => r.Url));
+        var genJson = _server.Requests[1].Json;
+        Assert.True(genJson.GetProperty("raw").GetBoolean());
+        Assert.True(genJson.GetProperty("stream").GetBoolean());
+        Assert.Equal(-1, genJson.GetProperty("keep_alive").GetInt32());
+        Assert.Equal("Hello world", genJson.GetProperty("prompt").GetString());
+        var genOpts = genJson.GetProperty("options");
+        Assert.Equal(0, genOpts.GetProperty("temperature").GetDouble());
+        Assert.Equal(1, genOpts.GetProperty("top_k").GetInt32());
+        Assert.Equal(1.0, genOpts.GetProperty("repeat_penalty").GetDouble());
+        Assert.Contains("\n", genOpts.GetProperty("stop").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    [Fact]
+    public async Task FastLocalOllama_DropsBrokenWordContinuationWhenTrailingSpaceWasTrimmed()
+    {
+        _server.Responder = (req, _) => Task.FromResult(req.Url.EndsWith("/api/version", StringComparison.Ordinal)
+            ? StubHttpMessageHandler.Json("""{"version":"0.40.21"}""")
+            : new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"response\":\"morrow\",\"done\":false}\n{\"response\":\"\",\"done\":true}\n"),
+            });
+
+        var config = Configuration("http://192.168.1.27:11434/v1", Mode.ChatCompletions, "qwen3.8:9b");
+        var partials = new List<string>();
+        var output = await _client.GenerateAsync(
+            config, null, "I want to ", Options, onPartialRawText: partials.Add, fastLocalEndpoint: true);
+
+        Assert.Equal("", output);
+        Assert.Empty(partials);
+
+        // A hyphenated word after a trimmed space ("double " + "-check") becomes a clean word (" check").
+        _server.Responder = (req, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"response\":\"-check\",\"done\":false}\n{\"response\":\" it\",\"done\":false}\n{\"response\":\"\",\"done\":true}\n"),
+        });
+        Assert.Equal(" check it", await _client.GenerateAsync(config, null, "I wanted to double ", Options, fastLocalEndpoint: true));
+    }
+
+    [Fact]
+    public async Task FastLocalNonOllama_FallsBackToOpenAiRouteAndPublicIsNeverProbed()
+    {
+        _server.Responder = (req, _) => Task.FromResult(req.Url.EndsWith("/api/version", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : StubHttpMessageHandler.Sse("data: {\"choices\":[{\"delta\":{\"content\":\" ok\"}}]}\n\ndata: [DONE]\n\n"));
+
+        var localOther = Configuration("http://192.168.1.50:8000/v1", Mode.ChatCompletions, "llama");
+        Assert.Equal(" ok", await _client.GenerateAsync(localOther, null, "Hi", Options, fastLocalEndpoint: true));
+        Assert.Equal(" ok", await _client.GenerateAsync(localOther, null, "Hi there", Options, fastLocalEndpoint: true));
+        // Probed once (404 cached), then standard /v1/chat/completions twice.
+        Assert.Equal(
+            [
+                "http://192.168.1.50:8000/api/version",
+                "http://192.168.1.50:8000/v1/chat/completions",
+                "http://192.168.1.50:8000/v1/chat/completions",
+            ],
+            _server.Requests.Select(r => r.Url));
+
+        var pub = Configuration("https://models.example.com/v1", Mode.ChatCompletions, "gpt");
+        Assert.Equal(" ok", await _client.GenerateAsync(pub, null, "Hi", Options, fastLocalEndpoint: true));
+        Assert.Equal("https://models.example.com/v1/chat/completions", _server.Requests[^1].Url);
+    }
+
+    [Fact]
+    public async Task FastLocalOllama_PrewarmPromptSendsOneTokenRawRequest()
+    {
+        _server.Responder = (req, _) => Task.FromResult(req.Url.EndsWith("/api/version", StringComparison.Ordinal)
+            ? StubHttpMessageHandler.Json("""{"version":"0.40.21"}""")
+            : StubHttpMessageHandler.Json("""{"response":" ","done":true}"""));
+
+        var config = Configuration("http://192.168.1.27:11434/v1", Mode.ChatCompletions, "qwen3.8:9b");
+        Assert.True(await _client.PrewarmOllamaPromptAsync(config, null, "Existing document text "));
+
+        var req = _server.Requests[^1];
+        Assert.Equal("http://192.168.1.27:11434/api/generate", req.Url);
+        Assert.Equal("Existing document text", req.Json.GetProperty("prompt").GetString());
+        Assert.True(req.Json.GetProperty("raw").GetBoolean());
+        Assert.False(req.Json.GetProperty("stream").GetBoolean());
+        Assert.Equal(1, req.Json.GetProperty("options").GetProperty("num_predict").GetInt32());
+    }
+
+    [Fact]
+    public void PartialThrottle_DoesNotStallFirstCompletedWord()
+    {
+        var throttle = new OpenAICompatiblePartialThrottle(TimeSpan.FromMilliseconds(50));
+
+        // Token 1 is an incomplete word; token 2 arrives 10ms later and finishes word 1.
+        Assert.True(throttle.ShouldEmit(TimeSpan.FromMilliseconds(100), "compli"));
+        Assert.True(throttle.ShouldEmit(TimeSpan.FromMilliseconds(110), "compliance "));
+        // Now that a complete word was emitted at 110ms, 120ms is throttled until 160ms.
+        Assert.False(throttle.ShouldEmit(TimeSpan.FromMilliseconds(120), "compliance team"));
+        Assert.True(throttle.ShouldEmit(TimeSpan.FromMilliseconds(160), "compliance team "));
     }
 
     [Fact]

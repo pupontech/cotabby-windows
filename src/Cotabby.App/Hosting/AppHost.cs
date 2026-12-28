@@ -237,8 +237,11 @@ public sealed class AppHost : IAsyncDisposable
         _batterySaver.Changed += OnBatterySaverChanged;
         Coordinator.InlineCaptureActive = () => EmojiPicker.IsCapturing || _macros.IsCapturing;
         Coordinator.History = TypingHistory;
-        // The local model evaluates a newly focused field's prompt ahead of the first key.
-        Coordinator.Prewarm = (request, ct) => _router.UseEndpoint ? Task.CompletedTask : llama.PrewarmAsync(request, ct);
+        // The local model and fast local Ollama endpoints evaluate a newly focused field's prompt
+        // ahead of the first key.
+        Coordinator.Prewarm = (request, ct) => _router.UseEndpoint
+            ? (request.FastLocalEndpoint ? _endpoint.PrewarmPromptAsync(request, ct) : Task.CompletedTask)
+            : llama.PrewarmAsync(request, ct);
         Coordinator.HistoryRecorder = TypingHistory;
         var screenReader = new WindowsScreenTextReader(loggers.CreateLogger<WindowsScreenTextReader>());
         ScreenContextAvailable = screenReader.IsAvailable;

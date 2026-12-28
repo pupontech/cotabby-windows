@@ -41,6 +41,31 @@ public sealed class SuggestionRequestFactoryTests
     }
 
     [Fact]
+    public void FastEndpoint_KeepsFullDocumentContextAndMarksRequestOnlyForEndpoint()
+    {
+        string before = "old detail " + new string('a', 2000) + " recent text  ";
+        var field = Fields.Text(before + "private suffix") with { CaretOffset = before.Length };
+        var settings = new SuggestionSettings { UsesEndpoint = true, FastLocalEndpoint = true };
+
+        var fast = SuggestionRequestFactory.Build(field, "fast", settings, historyExamples: ["private history"]);
+        Assert.Equal(before, fast.Prefix);
+        Assert.True(fast.FastLocalEndpoint);
+        Assert.Equal("private suffix", fast.Suffix);
+        string prompt = CompletionPipeline.EndpointPrompt(fast);
+        Assert.Contains("old detail", prompt);
+        Assert.EndsWith(fast.Prefix, prompt);
+        Assert.DoesNotContain("private", prompt);
+
+        var normal = SuggestionRequestFactory.Build(field, "normal", settings with { FastLocalEndpoint = false });
+        Assert.Equal(before, normal.Prefix);
+        Assert.False(normal.FastLocalEndpoint);
+
+        var local = SuggestionRequestFactory.Build(field, "local", settings with { UsesEndpoint = false });
+        Assert.Equal(before, local.Prefix);
+        Assert.False(local.FastLocalEndpoint);
+    }
+
+    [Fact]
     public void Build_KeepsOnlyTheTextNearestTheCaret()
     {
         string before = "x" + new string('a', MaxPrefixChars);

@@ -134,8 +134,10 @@ public sealed class OpenAICompatibleStreamBudget(OpenAICompatibleStreamLimits li
 public sealed class OpenAICompatiblePartialThrottle(TimeSpan minimumInterval)
 {
     public static readonly TimeSpan DefaultInterval = TimeSpan.FromMilliseconds(50);
+    public static readonly TimeSpan FastLocalInterval = TimeSpan.FromMilliseconds(10);
 
     private TimeSpan? _lastEmitted;
+    private bool _emittedCompleteWord;
 
     public bool ShouldEmit(TimeSpan now)
     {
@@ -143,5 +145,41 @@ public sealed class OpenAICompatiblePartialThrottle(TimeSpan minimumInterval)
         if (_lastEmitted is { } last && now - last < minimumInterval) return false;
         _lastEmitted = now;
         return true;
+    }
+
+    /// <summary>
+    /// Emits immediately while the stream is still completing its first word, so a single-token
+    /// fragment does not consume the throttle window and stall the first renderable word.
+    /// </summary>
+    public bool ShouldEmit(TimeSpan now, string accumulatedText)
+    {
+        if (minimumInterval <= TimeSpan.Zero) return true;
+        if (!_emittedCompleteWord)
+        {
+            if (HasWordBoundary(accumulatedText))
+            {
+                _emittedCompleteWord = true;
+                _lastEmitted = now;
+            }
+            return true;
+        }
+        return ShouldEmit(now);
+    }
+
+    private static bool HasWordBoundary(string text)
+    {
+        bool seenWordChar = false;
+        foreach (char c in text)
+        {
+            if (char.IsLetterOrDigit(c) || c == '_')
+            {
+                seenWordChar = true;
+            }
+            else if (seenWordChar)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

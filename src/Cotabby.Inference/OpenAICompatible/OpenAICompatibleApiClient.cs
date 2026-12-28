@@ -1,8 +1,11 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Unicode;
 
 namespace Cotabby.Inference.OpenAICompatible;
 
@@ -40,10 +43,16 @@ public sealed class OpenAICompatibleApiClient : IDisposable
     /// <summary>Longest silence tolerated from a generation or preload request.</summary>
     public static readonly TimeSpan GenerationTimeout = TimeSpan.FromSeconds(120);
 
+    private static readonly TimeSpan OllamaProbeTimeout = TimeSpan.FromMilliseconds(1500);
+    private static readonly string[] SingleLineOllamaStops = ["\n", "<|im_end|>", "<|endoftext|>", "<think>", "</think>"];
+    private static readonly string[] MultiLineOllamaStops = ["\n\n", "<|im_end|>", "<|endoftext|>", "<think>", "</think>"];
+
     private const int MaxSameOriginRedirects = 5;
 
     private readonly HttpClient _http;
     private readonly TimeSpan _partialUpdateInterval;
+    private readonly bool _useDefaultPartialInterval;
+    private readonly ConcurrentDictionary<string, bool> _ollamaOrigins = new(StringComparer.OrdinalIgnoreCase);
 
     public OpenAICompatibleApiClient(HttpMessageHandler? handler = null, TimeSpan? partialUpdateInterval = null)
     {
@@ -53,9 +62,11 @@ public sealed class OpenAICompatibleApiClient : IDisposable
         {
             UseCookies = false,
             AllowAutoRedirect = false,
+            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
         })
         { Timeout = Timeout.InfiniteTimeSpan };
         // Default zero when an explicit test handler is injected so existing unit tests see every chunk.
+        _useDefaultPartialInterval = partialUpdateInterval is null && handler is null;
         _partialUpdateInterval = partialUpdateInterval
             ?? (handler is null ? OpenAICompatiblePartialThrottle.DefaultInterval : TimeSpan.Zero);
     }
@@ -108,6 +119,45 @@ public sealed class OpenAICompatibleApiClient : IDisposable
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Evaluates <paramref name="prompt"/> into a local Ollama server's KV/SSM cache ahead of the
+    /// next keystroke using a single-token raw request. Returns false without throwing when the
+    /// endpoint is not a confirmed local Ollama server.
+    /// </summary>
+    public async Task<bool> PrewarmOllamaPromptAsync(
+        OpenAICompatibleEndpointConfiguration configuration,
+        string? apiKey,
+        string prompt,
+        bool singleLine = true,
+        CancellationToken ct = default)
+    {
+        RequireModelName(configuration);
+        if (configuration.LocalOllamaGenerateUrl is not { } url
+            || !await IsLocalOllamaAsync(configuration, apiKey, ct).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        string wirePrompt = TrimTrailingSingleSpace(prompt, out _);
+        var request = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = JsonBody(new OllamaRawGenerateRequest(
+                configuration.ModelName,
+                wirePrompt,
+                Raw: true,
+                Stream: false,
+                KeepAlive: -1,
+                new OllamaGenerateOptions(
+                    NumPredict: 1,
+                    Temperature: 0,
+                    TopK: 1,
+                    RepeatPenalty: 1.0,
+                    Stop: singleLine ? SingleLineOllamaStops : MultiLineOllamaStops))),
+        };
+        return await SendAsync(request, apiKey, GenerationTimeout, (_, _) => Task.FromResult(true), ct)
+            .ConfigureAwait(false);
+    }
+
     /// <summary>Streams one generation and returns the accumulated raw text.</summary>
     /// <param name="onPartialRawText">Receives the accumulated raw text after each text event, on the reading thread.</param>
     public async Task<string> GenerateAsync(
@@ -116,9 +166,19 @@ public sealed class OpenAICompatibleApiClient : IDisposable
         string prompt,
         OpenAICompatibleGenerationOptions options,
         CancellationToken ct = default,
-        Action<string>? onPartialRawText = null)
+        Action<string>? onPartialRawText = null,
+        bool fastLocalEndpoint = false,
+        bool singleLine = true)
     {
         RequireModelName(configuration);
+
+        if (fastLocalEndpoint
+            && configuration.LocalOllamaGenerateUrl is not null
+            && await IsLocalOllamaAsync(configuration, apiKey, ct).ConfigureAwait(false))
+        {
+            return await GenerateOllamaRawAsync(
+                configuration, apiKey, prompt, options, singleLine, ct, onPartialRawText).ConfigureAwait(false);
+        }
 
         var mode = configuration.ApiMode;
         var request = new HttpRequestMessage(HttpMethod.Post, configuration.ApiUrl(mode.Route()))
@@ -141,6 +201,9 @@ public sealed class OpenAICompatibleApiClient : IDisposable
 
         var limits = OpenAICompatibleStreamLimits.ForRequest(options.MaxPredictionTokens);
         var started = Stopwatch.GetTimestamp();
+        var partialInterval = fastLocalEndpoint && _useDefaultPartialInterval
+            ? OpenAICompatiblePartialThrottle.FastLocalInterval
+            : _partialUpdateInterval;
 
         return await SendAsync(request, apiKey, GenerationTimeout, async (response, timeout) =>
         {
@@ -149,7 +212,7 @@ public sealed class OpenAICompatibleApiClient : IDisposable
             var assembler = new OpenAICompatibleSseAssembler(mode);
             var splitter = new OpenAICompatibleSseLineSplitter(limits.MaxLineBytes, limits.MaxResponseBytes);
             var budget = new OpenAICompatibleStreamBudget(limits);
-            var throttle = new OpenAICompatiblePartialThrottle(_partialUpdateInterval);
+            var throttle = new OpenAICompatiblePartialThrottle(partialInterval);
             var sawEvent = false;
             var buffer = new byte[4096];
 
@@ -187,6 +250,225 @@ public sealed class OpenAICompatibleApiClient : IDisposable
         }, ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Probes <c>/api/version</c> once per private origin to confirm Ollama before sending
+    /// Ollama-native requests. Public origins are never probed.
+    /// </summary>
+    private async Task<bool> IsLocalOllamaAsync(
+        OpenAICompatibleEndpointConfiguration configuration,
+        string? apiKey,
+        CancellationToken ct)
+    {
+        if (configuration.LocalOllamaVersionUrl is not { } versionUrl) return false;
+        string originKey = versionUrl.GetLeftPart(UriPartial.Authority);
+        if (_ollamaOrigins.TryGetValue(originKey, out bool cached)) return cached;
+
+        try
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, versionUrl);
+            bool isOllama = await SendAsync(request, apiKey, OllamaProbeTimeout, async (response, timeout) =>
+            {
+                await using var body = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+                try
+                {
+                    using var document = await JsonDocument.ParseAsync(body, cancellationToken: timeout.Token)
+                        .ConfigureAwait(false);
+                    return document.RootElement.ValueKind == JsonValueKind.Object
+                        && document.RootElement.TryGetProperty("version", out var version)
+                        && version.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(version.GetString());
+                }
+                catch (JsonException)
+                {
+                    return false;
+                }
+            }, ct).ConfigureAwait(false);
+            _ollamaOrigins[originKey] = isOllama;
+            return isOllama;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            _ollamaOrigins[originKey] = false;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Streams directly from Ollama's <c>/api/generate</c> with <c>raw: true</c> so the prompt ends
+    /// at the exact cursor without a chat turn suffix invalidating the server's KV/SSM cache.
+    /// </summary>
+    private async Task<string> GenerateOllamaRawAsync(
+        OpenAICompatibleEndpointConfiguration configuration,
+        string? apiKey,
+        string prompt,
+        OpenAICompatibleGenerationOptions options,
+        bool singleLine,
+        CancellationToken ct,
+        Action<string>? onPartialRawText)
+    {
+        string wirePrompt = TrimTrailingSingleSpace(prompt, out bool trimmedSpace);
+        var request = new HttpRequestMessage(HttpMethod.Post, configuration.LocalOllamaGenerateUrl!)
+        {
+            Content = JsonBody(new OllamaRawGenerateRequest(
+                configuration.ModelName,
+                wirePrompt,
+                Raw: true,
+                Stream: true,
+                KeepAlive: -1,
+                new OllamaGenerateOptions(
+                    options.MaxPredictionTokens,
+                    Temperature: 0,
+                    TopK: 1,
+                    RepeatPenalty: 1.0,
+                    singleLine ? SingleLineOllamaStops : MultiLineOllamaStops))),
+        };
+
+        var limits = OpenAICompatibleStreamLimits.ForRequest(options.MaxPredictionTokens);
+        var started = Stopwatch.GetTimestamp();
+        var partialInterval = _useDefaultPartialInterval
+            ? OpenAICompatiblePartialThrottle.FastLocalInterval
+            : _partialUpdateInterval;
+
+        return await SendAsync(request, apiKey, GenerationTimeout, async (response, timeout) =>
+        {
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            var accumulated = new StringBuilder();
+            var splitter = new OpenAICompatibleSseLineSplitter(limits.MaxLineBytes, limits.MaxResponseBytes);
+            var budget = new OpenAICompatibleStreamBudget(limits);
+            var throttle = new OpenAICompatiblePartialThrottle(partialInterval);
+            var sawEvent = false;
+            var buffer = new byte[4096];
+
+            while (true)
+            {
+                int read = await stream.ReadAsync(buffer, timeout.Token).ConfigureAwait(false);
+                budget.CheckElapsed(Stopwatch.GetElapsedTime(started));
+                if (read == 0) break;
+                timeout.CancelAfter(GenerationTimeout);
+
+                for (int i = 0; i < read; i++)
+                {
+                    if (splitter.Append(buffer[i]) is not { } line) continue;
+                    var outcome = ProcessOllamaLine(
+                        line, budget, throttle, accumulated, started, trimmedSpace, onPartialRawText, ref sawEvent);
+                    if (outcome == OllamaLineOutcome.Done) return accumulated.ToString();
+                    if (outcome == OllamaLineOutcome.AbortedFragment) return string.Empty;
+                }
+            }
+
+            if (splitter.Finish() is { } tail)
+            {
+                var outcome = ProcessOllamaLine(
+                    tail, budget, throttle, accumulated, started, trimmedSpace, onPartialRawText, ref sawEvent);
+                if (outcome == OllamaLineOutcome.AbortedFragment) return string.Empty;
+            }
+
+            return sawEvent ? accumulated.ToString() : throw OpenAICompatibleClientException.MalformedResponse();
+        }, ct).ConfigureAwait(false);
+    }
+
+    private enum OllamaLineOutcome
+    {
+        Continue,
+        Done,
+        AbortedFragment,
+    }
+
+    private static OllamaLineOutcome ProcessOllamaLine(
+        string line,
+        OpenAICompatibleStreamBudget budget,
+        OpenAICompatiblePartialThrottle throttle,
+        StringBuilder accumulated,
+        long started,
+        bool trimmedTrailingSpace,
+        Action<string>? onPartialRawText,
+        ref bool sawEvent)
+    {
+        budget.CheckElapsed(Stopwatch.GetElapsedTime(started));
+        var trimmed = line.Trim();
+        if (trimmed.Length == 0) return OllamaLineOutcome.Continue;
+
+        OllamaGenerateChunk? chunk;
+        try
+        {
+            chunk = JsonSerializer.Deserialize<OllamaGenerateChunk>(trimmed, OpenAICompatibleJson.Options);
+        }
+        catch (JsonException)
+        {
+            throw OpenAICompatibleClientException.MalformedResponse();
+        }
+        if (chunk is null) throw OpenAICompatibleClientException.MalformedResponse();
+
+        if (chunk.Error is { ValueKind: JsonValueKind.String } error
+            && error.GetString() is { Length: > 0 } message)
+        {
+            throw OpenAICompatibleClientException.StreamError(message);
+        }
+        if (chunk.Error is { ValueKind: JsonValueKind.Object } errorObj
+            && errorObj.TryGetProperty("message", out var nested)
+            && nested.ValueKind == JsonValueKind.String
+            && nested.GetString() is { Length: > 0 } nestedMessage)
+        {
+            throw OpenAICompatibleClientException.StreamError(nestedMessage);
+        }
+
+        if (!string.IsNullOrEmpty(chunk.Response))
+        {
+            sawEvent = true;
+            budget.Spend(chunk.Response);
+            string piece = chunk.Response;
+            if (trimmedTrailingSpace && accumulated.Length == 0)
+            {
+                // When we trimmed a trailing space for BPE tokenization, a hyphenated continuation
+                // like "-check" after "double " still works as "check"; any other non-whitespace
+                // attachment (e.g. "morrow" after "to ", "'s", or punctuation) is unusable.
+                if (piece[0] == '-' && (piece.Length == 1 || char.IsLetter(piece[1])))
+                {
+                    piece = " " + piece[1..];
+                }
+                else if (!char.IsWhiteSpace(piece[0]))
+                {
+                    return OllamaLineOutcome.AbortedFragment;
+                }
+            }
+            accumulated.Append(piece);
+            if (onPartialRawText is not null)
+            {
+                string currentText = accumulated.ToString();
+                if (throttle.ShouldEmit(Stopwatch.GetElapsedTime(started), currentText))
+                {
+                    onPartialRawText(currentText);
+                }
+            }
+        }
+        if (chunk.Done)
+        {
+            sawEvent = true;
+            return OllamaLineOutcome.Done;
+        }
+        return OllamaLineOutcome.Continue;
+    }
+
+    /// <summary>
+    /// Removes a single trailing ASCII space before sending raw BPE text to Ollama, since most
+    /// word tokens carry their own leading space and a bare trailing space distorts next-token
+    /// probabilities and splits KV-cache reuse across the space keystroke.
+    /// </summary>
+    internal static string TrimTrailingSingleSpace(string prompt, out bool trimmed)
+    {
+        if (prompt.Length >= 2 && prompt[^1] == ' ' && !char.IsWhiteSpace(prompt[^2]))
+        {
+            trimmed = true;
+            return prompt[..^1];
+        }
+        trimmed = false;
+        return prompt;
+    }
+
     private static bool ProcessLine(
         string line,
         OpenAICompatibleSseAssembler assembler,
@@ -219,9 +501,13 @@ public sealed class OpenAICompatibleApiClient : IDisposable
                 sawEvent = true;
                 budget.Spend(sseEvent.Value!);
                 accumulated.Append(sseEvent.Value);
-                if (onPartialRawText is not null && throttle.ShouldEmit(Stopwatch.GetElapsedTime(started)))
+                if (onPartialRawText is not null)
                 {
-                    onPartialRawText(accumulated.ToString());
+                    string currentText = accumulated.ToString();
+                    if (throttle.ShouldEmit(Stopwatch.GetElapsedTime(started), currentText))
+                    {
+                        onPartialRawText(currentText);
+                    }
                 }
                 return false;
             case OpenAICompatibleSseEventKind.Error:
@@ -277,11 +563,7 @@ public sealed class OpenAICompatibleApiClient : IDisposable
         try
         {
             var originalUrl = request.RequestUri!;
-            byte[]? bodyBytes = request.Content is not null
-                ? await request.Content.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false)
-                : null;
-            var bodyContentType = request.Content?.Headers.ContentType;
-            var acceptHeaders = request.Headers.Accept.ToList();
+            byte[]? bodyBytes = null;
 
             var current = request;
             HttpResponseMessage? response = null;
@@ -322,11 +604,13 @@ public sealed class OpenAICompatibleApiClient : IDisposable
                         {
                             current.Headers.Authorization = new AuthenticationHeaderValue("Bearer", k);
                         }
-                        foreach (var accept in acceptHeaders) current.Headers.Accept.Add(accept);
-                        if (bodyBytes is not null && nextMethod != HttpMethod.Get)
+                        foreach (var accept in request.Headers.Accept) current.Headers.Accept.Add(accept);
+                        if (request.Content is { } originalBody && nextMethod != HttpMethod.Get)
                         {
+                            // Copy the buffered JSON only when a redirect actually needs a replay.
+                            bodyBytes ??= await originalBody.ReadAsByteArrayAsync(timeout.Token).ConfigureAwait(false);
                             var content = new ByteArrayContent(bodyBytes);
-                            if (bodyContentType is not null) content.Headers.ContentType = bodyContentType;
+                            content.Headers.ContentType = originalBody.Headers.ContentType;
                             current.Content = content;
                         }
                         continue;
@@ -594,6 +878,8 @@ internal static class OpenAICompatibleJson
     public static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        // Send multilingual text as UTF-8 instead of six ASCII bytes per escaped Hebrew letter.
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
     };
@@ -604,6 +890,23 @@ internal sealed record ModelListResponse(IReadOnlyList<OpenAICompatibleModelOpti
 // Ollama treats an empty, non-streaming generate request as a model load. A keep_alive of -1
 // keeps the weights resident until Ollama stops or is asked to unload them.
 internal sealed record OllamaPreloadRequest(string Model, string Prompt, bool Stream, int KeepAlive);
+
+internal sealed record OllamaGenerateOptions(
+    int NumPredict,
+    double Temperature,
+    int TopK,
+    double RepeatPenalty,
+    IReadOnlyList<string> Stop);
+
+internal sealed record OllamaRawGenerateRequest(
+    string Model,
+    string Prompt,
+    bool Raw,
+    bool Stream,
+    int KeepAlive,
+    OllamaGenerateOptions Options);
+
+internal sealed record OllamaGenerateChunk(string? Response = null, bool Done = false, JsonElement? Error = null);
 
 internal sealed record CompletionRequest(
     string Model,

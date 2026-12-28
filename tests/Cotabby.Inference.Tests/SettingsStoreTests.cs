@@ -18,6 +18,25 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void FastLocalEndpoint_RequiresOptInAndALocalServer()
+    {
+        var settings = _store.Load();
+        settings.Engine = EngineKind.Endpoint;
+        settings.EndpointBaseUrl = "http://192.168.1.20:11434/v1";
+        Assert.False(settings.ToSuggestionSettings().FastLocalEndpoint);
+        settings.FastLocalEndpoint = true;
+        _store.Save(settings);
+        settings = _store.Load();
+        Assert.True(settings.ToSuggestionSettings().FastLocalEndpoint);
+        settings.EndpointBaseUrl = "https://example.com/v1";
+        Assert.False(settings.ToSuggestionSettings().FastLocalEndpoint);
+        settings.EndpointBaseUrl = "http://localhost:11434";
+        Assert.True(settings.ToSuggestionSettings().FastLocalEndpoint);
+        settings.Engine = EngineKind.Local;
+        Assert.False(settings.ToSuggestionSettings().FastLocalEndpoint);
+    }
+
+    [Fact]
     public void DefaultsEnableAutomaticEnglishAndHebrewCorrectionsAndRespectOptOut()
     {
         var settings = _store.Load();

@@ -56,8 +56,12 @@ public sealed partial class SuggestionCoordinator
             }
             else
             {
-                // An endpoint is billed per request, so it gets no lookahead.
-                if (settings.PredictAheadWhileTyping && !settings.UsesEndpoint) prediction = StartTypingPrediction(field, sequence, ct);
+                // Public endpoints may be billed per request; private fast local endpoints can keep
+                // predictions alive while typing just like the in-process model.
+                if (settings.PredictAheadWhileTyping && (!settings.UsesEndpoint || settings.FastLocalEndpoint))
+                {
+                    prediction = StartTypingPrediction(field, sequence, ct);
+                }
                 if (settings.StreamWhileGenerating) stream = new PartialStream(requestId, field, settings, sequence, stopwatch, ct);
                 text = await GenerateForAsync(requestId, settings, field, prediction, stream, stopwatch, ct).ConfigureAwait(false);
                 // A cancelled request says nothing about how fast the engine is.
@@ -238,7 +242,7 @@ public sealed partial class SuggestionCoordinator
         bool hasText = false;
         Action<string>? onPartial = predicting is null && streaming is null ? null : partial =>
         {
-            if (!hasText && !settings.UsesEndpoint && !ct.IsCancellationRequested)
+            if (!hasText && (!settings.UsesEndpoint || settings.FastLocalEndpoint) && !ct.IsCancellationRequested)
             {
                 hasText = true;
                 _firstTextLatency.Record((int)elapsed.ElapsedMilliseconds);
@@ -421,7 +425,8 @@ public sealed partial class SuggestionCoordinator
     /// <summary>Paces the next request by how long the engine just took.</summary>
     private void UpdateDebounce(SuggestionSettings settings, int? lastLatencyMs) =>
         _work.Debounce = TimeSpan.FromMilliseconds(
-            DebouncePolicy.Milliseconds(lastLatencyMs, settings.DebounceMs, settings.UsesEndpoint, _firstTextLatency.Typical));
+            DebouncePolicy.Milliseconds(lastLatencyMs, settings.DebounceMs, settings.UsesEndpoint,
+                _firstTextLatency.Typical, settings.FastLocalEndpoint));
 
     private RetypeAdvice EvaluateCorrection(string preceding, SuggestionSettings settings)
     {

@@ -96,6 +96,7 @@ public static class SuggestionRequestFactory
             Suffix = trailing[..Math.Min(trailing.Length, MaxSuffixChars)],
             SingleLine = singleLine,
             MaxTokens = settings.MaxTokensFor(singleLine),
+            FastLocalEndpoint = settings.UsesEndpoint && settings.FastLocalEndpoint,
             UserName = settings.UserName,
             LanguageInstruction = LanguageCatalog.PromptInstruction(settings.Languages) ?? "",
             ExtendedContext = settings.ExtendedContext.Trim(),

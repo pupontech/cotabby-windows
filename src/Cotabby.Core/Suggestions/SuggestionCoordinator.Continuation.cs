@@ -22,7 +22,8 @@ public sealed partial class SuggestionCoordinator
     {
         CancelPrewarm();
         var settings = _settings;
-        if (Prewarm is not { } prewarm || field is null || !settings.CompletionsEnabled || settings.UsesEndpoint || !IsAvailableIn(field)
+        if (Prewarm is not { } prewarm || field is null || !settings.CompletionsEnabled
+            || (settings.UsesEndpoint && !settings.FastLocalEndpoint) || !IsAvailableIn(field)
             || field.IsSecure || field.ImeLanguageId != 0 || !_engine.IsReady
             || !SuggestionRequestFactory.ShouldGenerate(field.PrecedingText, field.TrailingText, settings.SuggestWithinWords))
         {
@@ -141,6 +142,11 @@ public sealed partial class SuggestionCoordinator
         // Like upstream, the words after a fix or a lone word ending are new work the user has not
         // seen, which an endpoint, billed per request, is not asked for. What follows a suggestion
         // nearly typed through is.
+        // A fast local endpoint shares one server KV/SSM cache slot, so speculative prefetches on
+        // an unaccepted offer would evict the live prefix and queue behind the next real keystroke.
+        // Prefetching still runs once the user actually types through (!atOffer) or accepts.
+        if (atOffer && settings.FastLocalEndpoint) return null;
+
         if (session.Correction is { } correction)
         {
             if (settings.UsesEndpoint) return null;

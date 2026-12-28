@@ -45,6 +45,7 @@ public sealed class AppSettings
 
     /// <summary>Chat completions by default, as upstream. Files that already store false keep it.</summary>
     public bool EndpointUsesChatApi { get; set; } = true;
+    public bool FastLocalEndpoint { get; set; }
     public int DebounceMs { get; set; } = 20;
 
     /// <summary>Switches the local model with the power source. An empty id keeps the active model.</summary>
@@ -109,6 +110,12 @@ public sealed class AppSettings
         EndpointBaseUrl,
         EndpointModel,
         EndpointUsesChatApi ? OpenAICompatibleApiMode.ChatCompletions : OpenAICompatibleApiMode.Completions);
+
+    [JsonIgnore]
+    public bool IsLocalEndpoint =>
+        Uri.TryCreate(EndpointBaseUrl, UriKind.Absolute, out var url)
+        && url.Scheme is "http" or "https"
+        && OpenAICompatibleEndpointConfiguration.HostScopeFor(url.Host) != OpenAICompatibleHostScope.PublicInternet;
 
     /// <summary>The preferences the typing history store follows.</summary>
     [JsonIgnore]
@@ -176,6 +183,7 @@ public sealed class AppSettings
         SuggestInIntegratedTerminals = SuggestInIntegratedTerminals,
         DebounceMs = SettingsValues.DebounceMs(DebounceMs),
         UsesEndpoint = Engine == EngineKind.Endpoint,
+        FastLocalEndpoint = Engine == EngineKind.Endpoint && FastLocalEndpoint && IsLocalEndpoint,
         SurfaceContext = IncludeAppContext,
         WordRange = new SuggestionWordRange(WordRange.Low, WordRange.High),
         AllowMultiLine = AllowMultiLine,

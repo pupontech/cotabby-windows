@@ -113,6 +113,22 @@ public sealed record OpenAICompatibleEndpointConfiguration
         ? new Uri(BaseUrl.GetLeftPart(UriPartial.Authority) + "/api/generate")
         : null;
 
+    /// <summary>
+    /// Server origin for private loopback or LAN endpoints, used only when the user opts into
+    /// fast local endpoint mode and probes <c>/api/version</c> to confirm Ollama.
+    /// </summary>
+    public Uri? LocalOllamaOriginUrl => HostScope != OpenAICompatibleHostScope.PublicInternet
+        ? new Uri(BaseUrl.GetLeftPart(UriPartial.Authority))
+        : null;
+
+    public Uri? LocalOllamaVersionUrl => LocalOllamaOriginUrl is { } origin
+        ? new Uri(origin, "/api/version")
+        : null;
+
+    public Uri? LocalOllamaGenerateUrl => LocalOllamaOriginUrl is { } origin
+        ? new Uri(origin, "/api/generate")
+        : null;
+
     public string? PrivacyWarning => HostScope switch
     {
         OpenAICompatibleHostScope.Loopback => null,

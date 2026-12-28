@@ -27,6 +27,8 @@ public sealed class OpenAICompatibleSuggestionEngine : ISuggestionEngine
     private readonly ILogger<OpenAICompatibleSuggestionEngine> _logger;
     private readonly bool _requireApprovedOrigin;
     private readonly OllamaPreloadWorkController _preloads = new();
+    private readonly Lock _promptPrewarmLock = new();
+    private CancellationTokenSource? _promptPrewarm;
     private volatile Endpoint _endpoint;
     private OpenAICompatibleOriginApproval _originApproval = OpenAICompatibleOriginApproval.NothingApproved;
 
@@ -117,6 +119,7 @@ public sealed class OpenAICompatibleSuggestionEngine : ISuggestionEngine
     public async Task<string> GenerateAsync(
         SuggestionRequest request, CancellationToken ct, Action<string>? onPartial = null)
     {
+        CancelPromptPrewarm();
         var endpoint = _endpoint;
         var configuration = endpoint.Configuration
             ?? throw new OpenAICompatibleEndpointException(endpoint.Error!.Value);
@@ -151,7 +154,9 @@ public sealed class OpenAICompatibleSuggestionEngine : ISuggestionEngine
                 prompt,
                 new OpenAICompatibleGenerationOptions(request.MaxTokens, Temperature, TopP),
                 ct,
-                partialHandler).ConfigureAwait(false);
+                partialHandler,
+                fastLocalEndpoint: request.FastLocalEndpoint,
+                singleLine: request.SingleLine).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -173,6 +178,59 @@ public sealed class OpenAICompatibleSuggestionEngine : ISuggestionEngine
         _logger.LogDebug("Req {ReqId}: raw=\"{Raw}\".", request.RequestId, LogText.Escape(raw));
 
         return normalized.Text;
+    }
+
+    /// <summary>
+    /// Evaluates a focused field's prompt into a local Ollama server's KV/SSM cache ahead of the
+    /// first keystroke, matching <see cref="GenerateAsync"/>'s prompt shape. Best effort and never throws.
+    /// </summary>
+    public async Task PrewarmPromptAsync(SuggestionRequest request, CancellationToken ct)
+    {
+        if (!request.FastLocalEndpoint
+            || _endpoint.Configuration is not { LocalOllamaGenerateUrl: not null } configuration
+            || !IsOriginApproved(configuration))
+        {
+            return;
+        }
+
+        var prompt = CompletionPipeline.EndpointPrompt(request);
+        if (prompt.Length == 0) return;
+
+        using var prewarm = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        lock (_promptPrewarmLock)
+        {
+            _promptPrewarm?.Cancel();
+            _promptPrewarm = prewarm;
+        }
+        try
+        {
+            await _client
+                .PrewarmOllamaPromptAsync(configuration, _credentials.ReadApiKey(), prompt, request.SingleLine, prewarm.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Req {ReqId}: endpoint prompt prewarm skipped.", request.RequestId);
+        }
+        finally
+        {
+            lock (_promptPrewarmLock)
+            {
+                if (_promptPrewarm == prewarm) _promptPrewarm = null;
+            }
+        }
+    }
+
+    private void CancelPromptPrewarm()
+    {
+        lock (_promptPrewarmLock)
+        {
+            _promptPrewarm?.Cancel();
+            _promptPrewarm = null;
+        }
     }
 
     /// <summary>

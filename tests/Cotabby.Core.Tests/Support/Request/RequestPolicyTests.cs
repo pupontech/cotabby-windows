@@ -33,6 +33,20 @@ public class CaretTokenPositionTests
 public class DebouncePolicyTests
 {
     [Theory]
+    [InlineData(null, 20, null, 15)]
+    [InlineData(300, 50, null, 15)]
+    [InlineData(301, 50, null, 25)]
+    [InlineData(701, 50, null, 150)]
+    [InlineData(900, 50, 150, 0)]
+    [InlineData(900, 50, 220, 10)]
+    [InlineData(900, 50, 350, 25)]
+    [InlineData(900, 50, 500, 80)]
+    public void FastEndpointPacesByFirstTextAndBacksOffWhenSlow(
+        int? latency, int fallback, int? firstText, int expected) =>
+        Assert.Equal(expected, DebouncePolicy.Milliseconds(
+            latency, fallback, isRemoteEndpoint: true, firstTextLatencyMilliseconds: firstText, fastLocalEndpoint: true));
+
+    [Theory]
     // The configured fallback applies until a real (positive) latency exists.
     [InlineData(null, 20)]
     [InlineData(0, 20)]

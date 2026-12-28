@@ -135,6 +135,23 @@ public sealed class SuggestionCoordinatorContinuationTests : CoordinatorHarness
         Assert.DoesNotContain(Engine.Requests, r => r.Prefix == "ask " + word);
     }
 
+    [Fact]
+    public async Task AFastLocalEndpoint_SkipsOfferPrefetchToProtectCacheButPrefetchesWhenTypingThrough()
+    {
+        Coordinator.Settings = SuggestionSettings.Default with { UsesEndpoint = true, FastLocalEndpoint = true };
+        Engine.Completion = request => request.Prefix.EndsWith("world") ? " again" : " world";
+        Type("hello");
+        await Shown(" world");
+
+        await Settled();
+        Assert.DoesNotContain(Engine.Requests, r => r.Prefix == "hello world");
+
+        // Once the user starts typing through the offer, prefetching kicks in.
+        Type(" w");
+        await Eventually(() => Engine.Requests.Any(r => r.Prefix == "hello world"),
+            "fast local endpoint prefetches once the user types through the suggestion");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

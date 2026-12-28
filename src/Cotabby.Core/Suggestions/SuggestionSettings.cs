@@ -47,6 +47,9 @@ public sealed record SuggestionSettings
     /// <summary>True when requests go to a configured endpoint instead of the local model.</summary>
     public bool UsesEndpoint { get; init; }
 
+    /// <summary>Use a shorter caret window and delay on a local HTTP server.</summary>
+    public bool FastLocalEndpoint { get; init; }
+
     public SuggestionWordRange WordRange { get; init; } = new(12, 20);
 
     public bool AllowMultiLine { get; init; }

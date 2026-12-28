@@ -19,13 +19,35 @@ public static class DebouncePolicy
     /// KV cache and cancelling does not stop the server at once, so a longer trailing-edge pause
     /// collapses a typing burst into one useful request.</param>
     /// <param name="firstTextLatencyMilliseconds">Typical time to the first text of a local request, if known.</param>
+    /// <param name="fastLocalEndpoint">Allow a shorter pause for a private server, respecting the user's delay.</param>
     public static int Milliseconds(
         int? lastGenerationLatencyMilliseconds, int fallback, bool isRemoteEndpoint = false,
-        int? firstTextLatencyMilliseconds = null)
+        int? firstTextLatencyMilliseconds = null, bool fastLocalEndpoint = false)
     {
         int? last = lastGenerationLatencyMilliseconds is > 0 ? lastGenerationLatencyMilliseconds : null;
         if (isRemoteEndpoint)
         {
+            // Private local/LAN servers can pace by time-to-first-text like the local engine,
+            // while still backing off when the server becomes saturated.
+            if (fastLocalEndpoint)
+            {
+                if (firstTextLatencyMilliseconds is > 0 and var remoteFirstText)
+                {
+                    return remoteFirstText switch
+                    {
+                        <= 160 => 0,
+                        <= 260 => 10,
+                        <= 450 => 25,
+                        _ => 80,
+                    };
+                }
+                return last switch
+                {
+                    > 700 => 150,
+                    > 300 => Math.Clamp(fallback, 10, 25),
+                    _ => Math.Clamp(fallback, 0, 15),
+                };
+            }
             return last switch
             {
                 null => Math.Max(fallback, 180),

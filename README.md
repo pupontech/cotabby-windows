@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <sub>Version 0.9.4. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of December 2026 (0a7bf97).</sub>
+  <sub>Version 0.9.5. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of December 2026 (0a7bf97).</sub>
 </p>
 
 ---
@@ -79,6 +79,8 @@ Pick the engine in Settings, under Engine & Model.
 
 - **Local model.** A small model you download once and run on your PC through [llama.cpp](https://github.com/ggerganov/llama.cpp). It uses your GPU through Vulkan when there is one, and falls back to the CPU when the GPU cannot hold the model.
 - **OpenAI-compatible.** A completion or chat endpoint you set up, such as a local Ollama server, another machine on your network, or a public HTTPS service. The API key is stored encrypted for your Windows account.
+
+For a server on this PC or your local network, **Engine & Model → Faster Local Suggestions** keeps full document context while using native Ollama `/api/generate` raw prefix caching with greedy decoding (when Ollama is detected), focus prompt prewarming, live typing lookahead, zero-stall first-word streaming, and time-to-first-text adaptive debouncing without speculative offer prefetch contention. The option is off by default and has no effect on public endpoints or the built-in local model.
 
 | Model            | Size    | Good for                                                 |
 | ---------------- | ------- | -------------------------------------------------------- |

@@ -60,7 +60,13 @@ internal sealed class EndpointSection
                 + "for base models that continue a raw prompt.",
                 [(true, "Chat Completions"), (false, "Text Completions")],
                 s => s.EndpointUsesChatApi, (s, v) => s.EndpointUsesChatApi = v)
-                .Tagged("endpoint chat completion text completion api mode request openai")),
+                .Tagged("endpoint chat completion text completion api mode request openai"),
+            _rows.Toggle("Faster Local Suggestions",
+                "Keep full document context while using native Ollama prefix caching, focus prewarming, "
+                + "live typing lookahead, and low-latency streaming for private local or LAN servers.",
+                s => s.FastLocalEndpoint, (s, v) => s.FastLocalEndpoint = v)
+                .Tagged("endpoint performance context speed latency debounce")
+                .VisibleWhen(s => s.IsLocalEndpoint)),
     ];
 
     private SettingsRow ServerUrl()
