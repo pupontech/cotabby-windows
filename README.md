@@ -13,24 +13,44 @@
 </p>
 
 <p align="center">
-  <sub>Version 0.9.5. Maintained fork of <a href="https://github.com/Msde-7/cotabby-windows">Msde-7/cotabby-windows</a> (synced through <code>7765dfa</code>), a native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a> for macOS (upstream <code>0a7bf97</code>).</sub>
+  <sub>Version 0.9.5. Fork of <a href="https://github.com/Msde-7/cotabby-windows">Msde-7/cotabby-windows</a> (synced through <code>7765dfa</code>), a native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a> for macOS (upstream <code>0a7bf97</code>).</sub>
 </p>
-
----
 
 **Works alone or with Retype.** Cotabby fixes typos & switches the Hebrew / English layout by itself. If you also run [Retype](https://github.com/pupontech/retype), Cotabby leaves both jobs to it & only shows suggestions, so no word is fixed twice. Both fix a word at the space while you keep typing. Retype also switches layout mid-word & holds Enter until the last word is checked; Cotabby doesn't.
 
-## Improvements Over Upstream
+## What this fork adds
 
-This fork tracks [`Msde-7/cotabby-windows`](https://github.com/Msde-7/cotabby-windows) (`7765dfa`) and [`FuJacob/cotabby`](https://github.com/FuJacob/cotabby) (`0a7bf97`) and adds:
+This repository stays synced with [`Msde-7/cotabby-windows`](https://github.com/Msde-7/cotabby-windows) (`7765dfa`) and [`FuJacob/cotabby`](https://github.com/FuJacob/cotabby) (`0a7bf97`). On top of upstream, it adds an embedded Rust Retype v0.3.9 engine for English and Hebrew corrections, four smaller dense local models (SmolLM2 135M/360M, Granite 4.0 350M, and Qwen 2.5 0.5B), prebuilt Windows x64 ZIPs on [GitHub Releases](https://github.com/pupontech/cotabby-windows/releases), and a faster path for private local or LAN Ollama endpoints in `v0.9.5`.
 
-- **Faster Local Suggestions (`v0.9.5`) with full context preserved:** Opt-in under **Settings → Engine & Model → Faster Local Suggestions** for private loopback or LAN servers (public endpoints are untouched and never probed).
-  - **Native Ollama `/api/generate` raw path:** Detects local Ollama once via `/api/version` and streams with `raw: true`, `keep_alive: -1`, greedy decoding (`temperature: 0`, `top_k: 1`, `repeat_penalty: 1.0`), stop sequences, and trailing-space BPE handling—eliminating KV/SSM cache rollbacks caused by chat turn suffixes while keeping the full 14,000-character context window.
-  - **Focus prompt prewarming:** Evaluates newly focused documents ahead of the first keystroke (`num_predict: 1`) so the first suggestion starts warm.
-  - **Live typing lookahead, zero-stall first-word streaming, and TTFT debounce:** Keeps predictions alive while you type along (`PredictAheadWhileTyping`), stops the partial throttle from stalling the first complete word, paces debouncing by time-to-first-text (`0–10 ms` on fast servers), and skips speculative offer-time prefetches that would evict Ollama's active cache slot.
-  - **Measured impact** (Ollama `qwen3.8:9b` over WARP on a 6K-character document, full context kept): cold first suggestion **1,393 ms → 213 ms** (**6.5× faster**, **7.0×** with instant display), warm keystroke **544 ms → 169 ms** (**3.2× faster**, **3.8×** with instant display), and **0 ms** when typing through predicted words or accepting continuations.
-- **Offline English & Hebrew typo correction and layout switching:** Embedded Rust Retype v0.3.9 FFI engine with immediate space-triggered fixes, automatic Hebrew/English layout switching (including short preceding words), single-undoable Windows 11 Notepad replacements, and automatic hand-off when the standalone [Retype](https://github.com/pupontech/retype) app is running.
-- **Additional compact local models & prebuilt releases:** Adds SmolLM2 135M/360M, Granite 4.0 350M, and Qwen 2.5 0.5B alongside self-contained Windows x64 ZIPs on [GitHub Releases](https://github.com/pupontech/cotabby-windows/releases).
+### Local endpoint performance (`v0.9.5`)
+
+On a local or LAN server, turning on **Settings > Engine & Model > Faster Local Suggestions** keeps the full 14,000-character document context while cutting suggestion latency. Public endpoints are left alone and never probed.
+
+Measured head-to-head against `qwen3.8:9b` running on an Ollama host over Cloudflare WARP (`~15 ms` RTT) on a 6,342-character document with zero context truncation:
+
+| Scenario | Before (`0.9.3`) | Now (`v0.9.5`) | Difference |
+| --- | ---: | ---: | ---: |
+| Cold first suggestion (keystroke to ghost text) | 1,393 ms | **213 ms** *(128 ms best)* | **6.5x faster** |
+| Cold first suggestion (to full contrast, fade-in off) | 1,493 ms | **213 ms** | **7.0x faster** |
+| Warm keystroke, first API token | 338 ms | **116 ms** *(75-94 ms best)* | **2.9x faster** |
+| Warm keystroke, first visible word (incl. debounce) | 544 ms | **169 ms** *(116 ms best)* | **3.2x faster** |
+| Warm keystroke, full contrast (fade-in off) | 644 ms | **169 ms** | **3.8x faster** |
+| Typing through a prediction or accepting continuations | ~544 ms (restarted per key) | **0 ms** (live lookahead) | **Instant** |
+| Complete response | 629 ms | **408 ms** | **1.5x faster** |
+| Document context kept | 14,000 chars | **14,000 chars** | **No context lost** |
+
+Each piece targets a separate part of the round trip:
+
+| Change | What it fixed | Measured savings |
+| --- | --- | --- |
+| Native Ollama `/api/generate` (`raw: true`, greedy decode) | Chat turn suffixes after the cursor forced hybrid SSM/KV cache rollbacks on every keystroke | ~170-220 ms per warm keystroke |
+| Focus prompt prewarming (`num_predict: 1`) | Warms the server cache when a field gains focus, ahead of the first key | ~500-1,000 ms on cold documents |
+| TTFT adaptive debounce (`0-10 ms`) | Paces private servers by time to first text instead of total response time | ~140-180 ms per keystroke |
+| First-word stream throttle & cache-slot guard | Stops the 50 ms throttle from stalling word 1 and skips unaccepted offer prefetches | ~40-50 ms, plus fewer 300-500 ms spikes |
+| Live typing lookahead (`PredictAheadWhileTyping`) | Keeps an in-flight request alive while typed letters match the stream | Eliminates restarts (0 ms) |
+| Instant overlay display (`FadeInSeconds: 0`) | Removes the default 100 ms opacity fade-in animation | 100 ms visual lag |
+
+Private endpoints are checked once via `/api/version`. Confirmed Ollama hosts use `/api/generate` with `raw: true`, `keep_alive: -1`, greedy sampling (`temperature: 0`, `top_k: 1`, `repeat_penalty: 1.0`), line stops, and trailing-space BPE trimming. Other local OpenAI-compatible servers (LM Studio, vLLM, llama-server) fall back to `/v1/chat/completions` while still getting full context, lookahead, and low-latency streaming.
 
 ## What It Does
 
@@ -92,7 +112,7 @@ Pick the engine in Settings, under Engine & Model.
 - **Local model.** A small model you download once and run on your PC through [llama.cpp](https://github.com/ggerganov/llama.cpp). It uses your GPU through Vulkan when there is one, and falls back to the CPU when the GPU cannot hold the model.
 - **OpenAI-compatible.** A completion or chat endpoint you set up, such as a local Ollama server, another machine on your network, or a public HTTPS service. The API key is stored encrypted for your Windows account.
 
-For a server on this PC or your local network, **Engine & Model → Faster Local Suggestions** keeps full document context while using native Ollama `/api/generate` raw prefix caching with greedy decoding (when Ollama is detected), focus prompt prewarming, live typing lookahead, zero-stall first-word streaming, and time-to-first-text adaptive debouncing without speculative offer prefetch contention. The option is off by default and has no effect on public endpoints or the built-in local model.
+For a server on this PC or your local network, turn on **Engine & Model > Faster Local Suggestions** to enable the low-latency Ollama path, focus prewarming, and typing lookahead described above without cutting document context. The option is off by default and has no effect on public endpoints or the built-in local model.
 
 | Model            | Size    | Good for                                                 |
 | ---------------- | ------- | -------------------------------------------------------- |
@@ -145,7 +165,7 @@ Every shortcut can be changed under Settings, Shortcuts. Cotabby lives in the sy
 
 ## Install
 
-Download the latest self-contained Windows x64 ZIP from [GitHub Releases](https://github.com/pupontech/cotabby-windows/releases) (extract into a new folder and run `Cotabby.exe`—no .NET runtime required), or run from source with Windows 10 version 2004+ (x64) and the [.NET 9 SDK](https://dotnet.microsoft.com/download):
+Download the latest self-contained Windows x64 ZIP from [GitHub Releases](https://github.com/pupontech/cotabby-windows/releases), extract it into a new folder, and run `Cotabby.exe` (no .NET runtime required). You can also run from source with Windows 10 version 2004+ (x64) and the [.NET 9 SDK](https://dotnet.microsoft.com/download):
 
 ```powershell
 git clone https://github.com/pupontech/cotabby-windows.git
