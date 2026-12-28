@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <sub>Version 0.9.3. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of December 2026 (0a7bf97).</sub>
+  <sub>Version 0.9.4. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of December 2026 (0a7bf97).</sub>
 </p>
 
 ---
