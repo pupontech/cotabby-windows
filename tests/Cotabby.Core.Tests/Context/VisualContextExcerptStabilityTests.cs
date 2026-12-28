@@ -42,7 +42,7 @@ public sealed class VisualContextExcerptStabilityTests
             "Auto");
         Assert.False(IsMaterial(Screen, reread));
         Assert.False(IsMaterial(reread, Screen));
-        Assert.False(IsMaterial(Screen, string.Join('\n', Screen.Split('\n').Reverse())));
+        Assert.False(IsMaterial(Screen, string.Join('\n', Enumerable.Reverse(Screen.Split('\n')))));
         // Without enough budget to pair the lines read differently, the refresh counts as a change.
         Assert.True(VisualContextExcerptStability.IsMaterialChange(Screen, reread, comparisonBudget: 1));
     }
