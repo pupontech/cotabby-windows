@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- Text that looks like a password, key or token is removed from clipboard context before it
+  reaches the model. A clipboard that holds little else is left out.
+- Search boxes in web pages no longer get suggestions, and Turkish and Macedonian dictionaries
+  are available.
+
 ### Changed
 
+- Merged Msde-7/cotabby-windows as of `7765dfa`, which follows upstream Cotabby at `0a7bf97`.
+- Settings no longer lists features that are planned but not built.
+- Resetting settings also withdraws the confirmed endpoint server.
 - The typo engine is now based on retype v0.3.9 (was v0.3.4). New fixes include `blocerk` to
   `blocker`, `confirm you relased` to `released` and `ket's` to `let's`.
 - Cotabby fixes missing, repeated, swapped and nearby letters in words such as `oten`, `refuseed`,

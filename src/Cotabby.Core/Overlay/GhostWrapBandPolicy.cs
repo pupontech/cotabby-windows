@@ -3,7 +3,7 @@ using Cotabby.Core.Focus;
 namespace Cotabby.Core.Overlay;
 
 /// <summary>
-/// The horizontal band wrapped ghost rows may take, from what the host exposed. Ported from the
+/// The room wrapped ghost rows may take, from what the host exposed. Ported from the
 /// macOS <c>GhostWrapBandPolicy</c>.
 /// </summary>
 /// <remarks>
@@ -15,8 +15,8 @@ namespace Cotabby.Core.Overlay;
 public static class GhostWrapBandPolicy
 {
     public readonly record struct Input(
-        ScreenRect Caret, ScreenRect Field, double? LineLeft, double WorkLeft, double WorkRight, double Scale = 1,
-        double? WorkBottom = null);
+        ScreenRect Caret, ScreenRect Field, double? LineLeft, double WorkLeft, double WorkRight,
+        double WorkBottom, double Scale = 1);
 
     /// <summary>Padding assumed between a field's frame and its text when no line box says otherwise.</summary>
     public const double DefaultContentInset = 4;
@@ -29,7 +29,7 @@ public static class GhostWrapBandPolicy
     /// <summary>Fields narrower than this are not text containers worth wrapping inside.</summary>
     public const double MinimumContainerWidth = 40;
 
-    /// <summary>How far outside a field's side edges a caret may sit and still count as inside it.</summary>
+    /// <summary>A caret after a full line sits on the field's edge, so it may be this far outside.</summary>
     public const double CaretEdgeTolerance = 4;
 
     public static (double Left, double Right) Band(Input input)
@@ -54,26 +54,29 @@ public static class GhostWrapBandPolicy
     }
 
     /// <summary>
-    /// The lowest screen Y (top-down coordinates) a ghost row's box may reach: the field's own
-    /// bottom edge when its frame holds the caret, else the work area's bottom margin.
+    /// How many rows of <paramref name="rowHeight"/> fit from the caret's line down to the field's
+    /// bottom edge, or the work area's when the field does not hold the caret. The caret's own line
+    /// is the host's, so it always counts.
     /// </summary>
-    public static double RowFloor(Input input)
+    public static int RowsThatFit(Input input, double rowHeight)
+    {
+        double room = RowFloor(input) - input.Caret.Bottom;
+        return room >= rowHeight ? 1 + (int)(room / rowHeight) : 1;
+    }
+
+    private static double RowFloor(Input input)
     {
         double scale = input.Scale > 0 ? input.Scale : 1;
-        double screenFloor = (input.WorkBottom ?? double.PositiveInfinity) - ScreenMargin * scale;
-        var field = input.Field;
-        if (field.IsEmpty || field.Width <= MinimumContainerWidth * scale || field.Height < input.Caret.Height)
-        {
-            return screenFloor;
-        }
-        double midY = input.Caret.Y + input.Caret.Height / 2.0;
-        double midX = input.Caret.X + input.Caret.Width / 2.0;
-        double tol = CaretEdgeTolerance * scale;
-        if (midY < field.Y || midY > field.Bottom || midX < field.X - tol || midX > field.Right + tol)
-        {
-            return screenFloor;
-        }
-        return Math.Min(field.Bottom, screenFloor);
+        double screenFloor = input.WorkBottom - ScreenMargin * scale;
+        var (caret, field) = (input.Caret, input.Field);
+        double caretX = caret.X + caret.Width / 2;
+        double caretY = caret.Y + caret.Height / 2;
+        double tolerance = CaretEdgeTolerance * scale;
+        // A frame that does not hold the caret is stale or someone else's box.
+        bool holdsCaret = field.Width > MinimumContainerWidth * scale && field.Height >= caret.Height
+            && caretY >= field.Y && caretY <= field.Bottom
+            && caretX >= field.X - tolerance && caretX <= field.Right + tolerance;
+        return holdsCaret ? Math.Min(field.Bottom, screenFloor) : screenFloor;
     }
 
     private static double ContentInset(double? lineLeft, double fieldLeft, double scale)

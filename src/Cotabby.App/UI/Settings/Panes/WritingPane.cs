@@ -121,9 +121,7 @@ internal static class WritingPane
                     + "so some languages may not work.",
                     languages)
                     .Tagged("locale translate multilingual english spanish french german japanese chinese bilingual")
-                    .EnabledWhen(s => s.CompletionsEnabled),
-                Rows.Planned("Sign-Off", "How you end an email, offered after a closing line.",
-                    Rows.PlannedButtons("Edit"))),
+                    .EnabledWhen(s => s.CompletionsEnabled)),
             new SettingsCard("Corrections",
                 Rows.Note(RetypeAppPresence.Note + ".")
                     .VisibleWhen(_ => context.Host.RetypeApp.IsRunning),
@@ -147,7 +145,7 @@ internal static class WritingPane
                     + "With several enabled, Cotabby selects one from the surrounding text. "
                     + "They never change what you type.",
                     DictionaryChips(context))
-                    .Tagged("dictionary language multilingual english german spanish french hebrew italian russian")
+                    .Tagged("dictionary language multilingual english german spanish french hebrew italian russian turkish macedonian")
                     .EnabledWhen(s => s.CompletionsEnabled)),
             new SettingsCard("Context",
                 r.Toggle("Include Clipboard Context",
@@ -168,12 +166,6 @@ internal static class WritingPane
                     s => s.ScreenContext, (s, v) => s.ScreenContext = v)
                     .Tagged("ocr screenshot visible window conversation nearby text vision read screen")
                     .EnabledWhen(s => s.CompletionsEnabled && context.Host.ScreenContextAvailable),
-                Rows.Planned("Use What I Worked On Recently",
-                    "Text from windows you looked at in the last few minutes, kept in memory only.",
-                    Rows.PlannedToggle()),
-                Rows.Planned("Match the Person I Write To",
-                    "Copy how you wrote to the same person before, found from the chat name or greeting.",
-                    Rows.PlannedToggle()),
                 r.Stacked("Extended Context",
                     "Notes about you that the model keeps in mind, such as a glossary, names or style notes. "
                     + "They are sent with every suggestion, so long notes slow completions down.",

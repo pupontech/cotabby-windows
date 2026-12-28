@@ -86,6 +86,22 @@ public sealed class SuggestionCoordinatorTypoTests : CoordinatorHarness
     }
 
     [Fact]
+    public async Task ATypoFinishedWhileARequestRuns_IsStillOffered()
+    {
+        Engine.Holds = r => r.Prefix.EndsWith("teh", StringComparison.Ordinal);
+        Engine.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Type("hello teh");
+        await Eventually(() => Engine.Parked > 0, "the unfinished word is being continued");
+
+        Type(" ");
+        await KeysHandled();
+        Engine.Hold.SetResult();
+
+        await Shown("the");
+        Assert.True(Overlay.ShowsCorrection);
+    }
+
+    [Fact]
     public async Task TypingPastAnOfferedCorrection_DropsIt()
     {
         Type("hello teh ");
@@ -109,7 +125,7 @@ public sealed class SuggestionCoordinatorTypoTests : CoordinatorHarness
     }
 
     [Fact]
-    public async Task AQuickSecondPressAfterACorrection_IsSwallowedWithoutAcceptingUnseenContinuation()
+    public async Task AQuickSecondPressAfterACorrection_IsSwallowed()
     {
         Type("hello teh ");
         await Shown("the");
@@ -118,11 +134,8 @@ public sealed class SuggestionCoordinatorTypoTests : CoordinatorHarness
         Assert.True(Hook.Press(Keys.Tab()));
 
         await Shown("world again");
+        await Settled();
         Assert.Equal("hello the ", Focus.Current!.Text);
-
-        // Once the continuation is shown, the next press accepts it normally (#919).
-        Assert.True(Hook.Press(Keys.Tab()));
-        await Eventually(() => Focus.Current!.Text == "hello the world", "the next word is accepted");
     }
 
     [Fact]

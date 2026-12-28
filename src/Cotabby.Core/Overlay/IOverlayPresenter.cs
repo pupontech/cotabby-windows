@@ -18,11 +18,10 @@ public interface IOverlayPresenter
     void Update(string text);
 
     /// <summary>
-    /// The head of the visible suggestion actually painted when the inline ghost stopped short of
-    /// all of it (single-line host or field bottom edge), or null when every character is shown
-    /// or nothing is visible.
+    /// The head of the current text that is drawn, when the inline ghost had no room for all of it.
+    /// Null when all of it shows. An accept never inserts past it.
     /// </summary>
-    string? TruncatedDisplayText => null;
+    string? TruncatedText { get; }
 
     /// <summary>Hide the overlay if visible.</summary>
     void Hide();

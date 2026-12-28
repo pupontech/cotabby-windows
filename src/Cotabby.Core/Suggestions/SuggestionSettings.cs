@@ -33,7 +33,7 @@ public sealed record SuggestionSettings
     public bool AutoSwitchKeyboardLayout { get; init; }
 
     public PauseState? Pause { get; init; }
-    public bool PauseOnBatterySaver { get; init; } = false;
+    public bool PauseOnBatterySaver { get; init; }
 
     /// <summary>Process names, without extension, where suggestions are off.</summary>
     public IReadOnlySet<string> BlockedApps { get; init; } =
@@ -57,6 +57,9 @@ public sealed record SuggestionSettings
 
     /// <summary>A quick second press of the accept-word key takes the rest of the suggestion.</summary>
     public bool DoubleTapAcceptsAll { get; init; }
+
+    /// <summary>Tab moves on from a one-line field, such as a form input, instead of accepting there.</summary>
+    public bool TabLeavesSingleLineFields { get; init; }
 
     public AcceptanceGranularity Granularity { get; init; }
     public bool AcceptPunctuationWithWord { get; init; } = true;

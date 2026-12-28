@@ -206,7 +206,7 @@ internal sealed class FakeHook : IKeyboardHook, IKeyInjector
         }
         if (_hold.Arrive(item.Key, item.Source == Source.Replay) != KeyRoute.Deliver) return true;
 
-        ev = ev with { IsReplay = item.Source == Source.Replay };
+        ev = ev with { IsReplay = ev.IsReplay || item.Source == Source.Replay };
         var args = new KeyEventArgs(ev);
         _raising = item.Key;
         try
@@ -524,11 +524,13 @@ internal sealed class RecordingOverlay : IOverlayPresenter
 
     public ScreenRect Anchor { get; private set; }
 
+    /// <summary>When set, only this many characters are drawn, as in a field with room for one row.</summary>
+    public int? Room { get; set; }
+
+    public string? TruncatedText => Room is { } room && room < Text.Length ? Text[..room] : null;
+
     /// <summary>The field the last suggestion was drawn for.</summary>
     public FocusedField? Field { get; private set; }
-
-    /// <summary>When set, simulates an inline overlay that only painted this head of the suggestion.</summary>
-    public string? TruncatedDisplayText { get; set; }
 
     public void Show(string text, ScreenRect anchor, OverlayStyle style = OverlayStyle.Inline, FocusedField? field = null)
     {
@@ -548,7 +550,6 @@ internal sealed class RecordingOverlay : IOverlayPresenter
 
     public void Hide()
     {
-        TruncatedDisplayText = null;
         Update("");
         if (HideFailure is { } failure)
         {
@@ -690,8 +691,14 @@ internal sealed class FakeLayouts(string? active = null, params string[] install
 /// <summary>The Retype app, started and stopped by the test.</summary>
 internal sealed class FakeRetypeApp : IRetypeAppProbe
 {
-    public volatile bool Running;
+    private volatile bool _running;
     public int Checks;
+
+    public bool Running
+    {
+        get => _running;
+        set => _running = value;
+    }
 
     public bool IsRunning()
     {

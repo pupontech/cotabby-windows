@@ -103,6 +103,15 @@ public sealed class OpenAICompatibleSuggestionEngine : ISuggestionEngine
 
     public bool IsReady => _endpoint.Configuration is { } config && IsOriginApproved(config);
 
+    /// <summary>What keeps requests from being sent now, or null.</summary>
+    public OpenAICompatibleEndpointError? Problem => _endpoint switch
+    {
+        { Configuration: null } endpoint => endpoint.Error,
+        { Configuration: { } config } when !IsOriginApproved(config) => OpenAICompatibleEndpointError.UnapprovedServer,
+        { Configuration.ModelName.Length: 0 } => OpenAICompatibleEndpointError.EmptyModelName,
+        _ => null,
+    };
+
     public bool SpacingIsExact => false;
 
     public async Task<string> GenerateAsync(

@@ -181,7 +181,7 @@ public sealed class SuggestionCoordinatorTests : CoordinatorHarness
     }
 
     [Fact]
-    public async Task AcceptKeyPressedWhileTheContinuationLoads_IsSwallowedWithoutAcceptingUnseenText()
+    public async Task AcceptKeyPressedWhileTheContinuationLoads_IsSwallowed()
     {
         Engine.Completion = r => r.Prefix.EndsWith("hello") ? " world" : " again soon";
         Type("hello");
@@ -191,24 +191,40 @@ public sealed class SuggestionCoordinatorTests : CoordinatorHarness
         Assert.True(Hook.Press(Keys.Tab()), "the key stays owned while the continuation generates");
 
         await Shown(" again soon");
-        Assert.Equal([" world"], Focus.Insertions);
+        await Settled();
+        Assert.Equal("hello world", Focus.Current!.Text);
 
-        // Once the continuation is shown, the next press accepts it normally.
+        // Pressed with the continuation on screen, the key accepts as usual.
         Assert.True(Hook.Press(Keys.Tab()));
-        await Eventually(() => Focus.Insertions.SequenceEqual([" world", " again"]), "the visible continuation accepts");
+        await Eventually(() => Focus.Insertions.SequenceEqual([" world", " again"]), "the next press accepts");
     }
 
     [Fact]
-    public async Task FullAccept_InsertsOnlyThePaintedHeadWhenOverlayTruncates()
+    public async Task AcceptAll_StopsAtTheTextThereWasRoomToShow()
     {
-        Engine.Completion = _ => " world again and more";
+        Engine.Completion = r => r.Prefix == "hello" ? " one two three" : "";
+        Overlay.Room = " one two".Length;
         Type("hello");
-        await Shown(" world again and more");
-        Overlay.TruncatedDisplayText = " world again";
+        await Shown(" one two three");
 
-        Assert.True(Hook.Press(Keys.Special(KeyKind.Character, 0xC0))); // backtick = AcceptAll
-        await Eventually(() => Focus.Insertions.SequenceEqual([" world again"]), "only the painted head is inserted");
-        await Shown(" and more");
+        Hook.Press(Backtick);
+        await Shown(" three");
+        Hook.Press(Backtick);
+
+        await Eventually(() => Focus.Insertions.SequenceEqual([" one two", " three"]), "each press takes what showed");
+    }
+
+    [Fact]
+    public async Task AKeyHeldBackBeforeTheSuggestionShowed_DoesNotAcceptIt()
+    {
+        Type("hello");
+        await Shown(" world again");
+
+        Assert.True(Hook.Press(Keys.Tab() with { IsReplay = true }));
+
+        await Settled();
+        Assert.Empty(Focus.Insertions);
+        Assert.Equal(" world again", Overlay.Text);
     }
 
     [Fact]
@@ -412,14 +428,14 @@ public sealed class SuggestionCoordinatorTests : CoordinatorHarness
     }
 
     [Fact]
-    public async Task BatterySaver_PausesSuggestionsWhenEnabled()
+    public async Task BatterySaver_PausesSuggestionsOnlyWhenAskedTo()
     {
         Coordinator.Settings = SuggestionSettings.Default with { PauseOnBatterySaver = true };
         BatterySaver = true;
         Type("hello");
         await StaysHidden();
 
-        Coordinator.Settings = SuggestionSettings.Default with { PauseOnBatterySaver = false };
+        Coordinator.Settings = SuggestionSettings.Default;
         Type("x");
         await Shown(" world again");
     }

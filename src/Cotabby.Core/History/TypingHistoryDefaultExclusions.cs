@@ -13,6 +13,8 @@ public static class TypingHistoryDefaultExclusions
             "bitwarden",
             "keepass",
             "keepassxc",
+            "keeweb",
+            "buttercup",
             "nordpass",
             "protonpass",
             "proton pass",

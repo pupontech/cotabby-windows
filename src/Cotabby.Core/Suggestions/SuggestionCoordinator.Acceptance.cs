@@ -8,17 +8,15 @@ namespace Cotabby.Core.Suggestions;
 
 public sealed partial class SuggestionCoordinator
 {
+    /// <param name="offer">What was on offer when the key was pressed.</param>
     /// <param name="hold">The hook's hold on keys typed after the accept key, which can give the key back.</param>
-    private void Accept(bool all, bool isRepeat, IKeyHold? hold = null)
+    private void Accept(bool all, bool isRepeat, Offer offer, IKeyHold hold)
     {
         if (_session is not { } session || _sessionField is not { } field)
         {
-            // Swallow a rapid Tab during post-exhaustion regeneration so focus stays in the field,
-            // without ever replaying it to accept a continuation the user has not seen yet (#919).
-            bool held = !all && _ownership is not null;
-            if (held) _heldPostExhaustionPress = true;
-            // Like upstream, a key with no suggestion left to accept is the host's.
-            if (!held && hold is not null)
+            // A press that raced the accept that exhausted the suggestion is swallowed, as later ones
+            // are. Otherwise, like upstream, a key with no suggestion left to accept is the host's.
+            if (all || _ownership is null)
             {
                 Chain(() =>
                 {
@@ -31,11 +29,20 @@ public sealed partial class SuggestionCoordinator
 
         var settings = _settings;
         _streamingRequestId = null;
+        // The suggestion may have been replaced, or have grown, since the key was pressed. Only text
+        // that showed at the press is inserted. With none of it left the key is swallowed and the
+        // suggestion stays, since a Tab passed on would move focus out of the field.
+        int shown = offer.RequestId == session.RequestId ? offer.ShownThrough - session.Consumed : 0;
+        if (shown <= 0)
+        {
+            _logger.LogDebug("Accept key swallowed: the suggestion was not shown when it was pressed.");
+            return;
+        }
+        _acceptedAt = _clock.GetTimestamp();
         if (session.Correction is { } correction)
         {
             ClearSession();
-            // Keep the key for a moment so a quick second press accepts the next suggestion
-            // instead of reaching the host as a Tab.
+            // Keep the key for a moment so a quick second press does not reach the host as a Tab.
             if (settings.CompletionsEnabled) OwnAcceptKeyBriefly(field);
             string offeredFor = _expectedPreceding;
             Chain(() => ApplyCorrectionAsync(correction, requiresTrailingSpace: false, (field, offeredFor), hold: hold));
@@ -53,22 +60,15 @@ public sealed partial class SuggestionCoordinator
         _doubleTap.Reset();
 
         string visible = session.VisibleText;
+        if (shown < visible.Length) visible = visible[..shown];
         string chunk = all
             ? visible
             : settings.Granularity == AcceptanceGranularity.Phrase
                 ? AcceptanceChunker.NextPhrase(visible, settings.AcceptPunctuationWithWord)
                 : AcceptanceChunker.NextChunk(visible, settings.AcceptPunctuationWithWord);
         if (chunk.Length == 0) chunk = visible;
-        // One press never inserts past the head of the suggestion the overlay actually painted (#919).
-        string? shownHead = SuggestionSessionReconciler.ShownHead(visible, _overlay.TruncatedDisplayText);
-        chunk = SuggestionSessionReconciler.LimitChunkToShownHead(chunk, shownHead);
-        if (chunk.Length == 0)
-        {
-            _logger.LogDebug("Accept key held because none of the remaining suggestion is painted yet.");
-            return;
-        }
         // The space after a word may sit in the part of the prediction not shown yet (only when not truncated).
-        if (settings.AddSpaceAfterAccept && shownHead is null)
+        if (settings.AddSpaceAfterAccept)
         {
             chunk = AcceptanceChunker.ConsumingTrailingSpace(chunk, session.PredictedText);
         }
@@ -90,8 +90,8 @@ public sealed partial class SuggestionCoordinator
         if (exhausted)
         {
             ClearSession();
-            // Keep owning the accept key so a fast follow-up press is queued for the
-            // continuation instead of leaking into the host. Only when a continuation will be asked for.
+            // Keep owning the accept key so a fast follow-up press is swallowed instead of
+            // leaking into the host. Only when a continuation will be asked for.
             if (SuggestionRequestFactory.ShouldGenerate(_expectedPreceding, settings.SuggestWithinWords))
             {
                 OwnAcceptKeyBriefly(field);
@@ -103,6 +103,7 @@ public sealed partial class SuggestionCoordinator
             _session = next;
             _sessionAcceptedAny = true;
             _overlay.Update(next.VisibleText);
+            PublishOffer(next);
             if (!all && doubleTapApplies) _doubleTap.RecordWordAccept(session.RequestId, now);
         }
 
@@ -115,7 +116,7 @@ public sealed partial class SuggestionCoordinator
 
     private void OwnAcceptKeyBriefly(FocusedField field) =>
         _ownership = new AcceptKeyOwnership(
-            AcceptWordKeyFor(field.ProcessName),
+            AcceptWordKeyIn(field),
             _clock.GetTimestamp() + (long)(PostExhaustionWindow.TotalSeconds * _clock.TimestampFrequency));
 
     /// <summary>One accept, decided on the UI context and carried out on the thread pool.</summary>
@@ -326,6 +327,7 @@ public sealed partial class SuggestionCoordinator
             if (_sessionField is { } offeredIn && FocusIdentity(after) != FocusIdentity(offeredIn)) return;
             _sessionField = after;
             _overlay.Show(live.VisibleText, after.CaretRect, StyleFor(after, live.Correction), after);
+            PublishOffer(live);
         });
     }
 }

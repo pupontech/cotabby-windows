@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <sub>Version 0.9.3. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of October 2026 (8cdbea2).</sub>
+  <sub>Version 0.9.3. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of December 2026 (0a7bf97).</sub>
 </p>
 
 ---
@@ -41,8 +41,8 @@ By default a small model runs on your own machine, so there is no account to cre
 - **Optional context.** Your name, your languages, a few notes about you, the app you are in, text you just copied and the text on screen around the field can each shape a suggestion, and each has its own switch.
 - **Streaming and input methods.** You can watch a suggestion appear word by word while it generates. Cotabby holds back while a Japanese, Chinese or Korean input method is composing.
 - **A suggestion that comes back.** Backspace over a typo, or retype what was suggested, and the earlier suggestion returns at once without asking the model again.
-- **Rebindable shortcuts** with per-app overrides, a double tap to accept everything, and a global on/off key.
-- **Pause when you want.** Pause for a while from the tray, turn Cotabby off in particular apps, or let battery saver or Energy Saver pause it for you.
+- **Rebindable shortcuts** with per-app overrides, a double tap to accept everything, and a global on/off key. `Tab` can be left alone in one-line fields, so it still moves through a form.
+- **Pause when you want.** Pause for a while from the tray, turn Cotabby off in particular apps, or have battery saver or Energy Saver pause it.
 
 <div align="center">
 
@@ -64,11 +64,11 @@ By default a small model runs on your own machine, so there is no account to cre
 Privacy is the whole point, so the default engine keeps everything on your PC.
 
 - The local engine runs entirely on your machine.
-- The optional OpenAI-compatible engine sends a bounded request only to the endpoint you set up. That endpoint can be on this PC, on your local network, or a public HTTPS service. Text after your cursor is never sent to it.
+- The optional OpenAI-compatible engine sends a bounded request only to the endpoint you set up, and only after you press Connect for that server. That endpoint can be on this PC, on your local network, or a public HTTPS service. Text after your cursor is never sent to it.
 - There are no analytics, no telemetry and no crash reports.
 - Screen context reads the window around the field with the Windows OCR engine on your PC. The pixels are thrown away once they are read, and nothing is saved. With an endpoint selected, only a short excerpt from just above the field is sent. Cotabby keeps its own suggestion out of screen capture, so it never reads itself back, and while screen context is on the suggestion also stays out of screenshots and screen shares.
-- Text that a password manager marks as private when you copy it is never used as context. When Cotabby pastes a long suggestion for you, it puts your clipboard back the way it was.
-- Cotabby stays out of password fields, sign-in and verification fields, and terminals. It recognizes password fields labelled in more than twenty languages.
+- Text that a password manager marks as private when you copy it is never used as context, and passwords, keys and tokens Cotabby recognizes in other copied text are removed first. When Cotabby pastes a long suggestion for you, it puts your clipboard back the way it was.
+- Cotabby stays out of password fields, sign-in, verification, API key and recovery phrase fields, web search boxes, and terminals. It recognizes password fields labelled in more than twenty languages.
 - A normal install never writes what you type to disk. The log keeps timings and counts. Verbose logging that includes text is something you turn on yourself with the `COTABBY_DEBUG_LOG=1` environment variable.
 - While Cotabby is turned off or paused, it stops watching which field has focus.
 - Apart from a configured endpoint, the network is only used to download models.
@@ -98,7 +98,7 @@ Cotabby can also switch between two local models depending on whether the PC is 
 
 <br />
 
-The local engine runs GGUF *base* models. Rather than prompting an instruction-tuned chat model, Cotabby treats the model as a plain text continuer and conditions it on your name, your languages and the context around the cursor. These are the same files the macOS app uses.
+The local engine runs GGUF *base* models. Rather than prompting an instruction-tuned chat model, Cotabby treats the model as a plain text continuer and conditions it on your name, your languages and the context around the cursor. These are the same files the macOS app uses, and each download is checked against a known SHA-256 hash.
 
 | Model              | File                               | Source |
 | ------------------ | ---------------------------------- | ------ |
@@ -167,11 +167,11 @@ Settings live in `%APPDATA%\Cotabby\settings.json`, models in `%LOCALAPPDATA%\Co
 | One word at a time with the following words kept ready, and a pause matched to your typing rhythm | Ported |
 | Predict-ahead while typing, with the next suggestion prefetched as the current one runs out and started as soon as the last word is accepted | Ported |
 | Recent suggestions brought back after Backspace or retyping | Ported |
-| Word and phrase acceptance, CJK chunking, trailing space, double tap | Ported |
+| Word and phrase acceptance limited to the text on screen, CJK chunking, trailing space, double tap | Ported |
 | Which keys ask for a new suggestion, with Enter and most shortcuts dismissing it | Ported |
 | Rebindable shortcuts, per-app overrides, global toggle | Ported |
 | Inline ghost text over up to six rows, cut to one row when text follows, and a card under the caret otherwise | Ported |
-| Ghost text in the host's font and size, wrapped inside the field, with Electron editors woken | Ported |
+| Ghost text in the host's font and size, with optional bold and italic, wrapped inside the field, with Electron editors woken | Ported |
 | Suggestions kept to the conversation they were made for, and refreshed when the text on screen changes | Ported |
 | Emoji picker with skin tone, gender, recents and popularity | Ported |
 | Slash macros | Ported |

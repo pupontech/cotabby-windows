@@ -11,8 +11,9 @@ public sealed class GhostRowLayoutTests
     private static double Width(string text) => text.Length * 10;
 
     private static GhostRowLayout.Result? Make(
-        string text, double firstRow = 300, double? band = 300, double keycap = 0, bool rightToLeft = false) =>
-        GhostRowLayout.Make(new GhostRowLayout.Input(text, firstRow, band, keycap, rightToLeft), Width);
+        string text, double firstRow = 300, double? band = 300, double keycap = 0, bool rightToLeft = false,
+        int rowsThatFit = int.MaxValue) =>
+        GhostRowLayout.Make(new GhostRowLayout.Input(text, firstRow, band, keycap, rightToLeft, rowsThatFit), Width);
 
     [Fact]
     public void TextThatFits_IsOneRow()
@@ -39,6 +40,14 @@ public sealed class GhostRowLayoutTests
         var layout = Make(Long, firstRow: 125, band: null)!;
         Assert.Equal([" alpha bravo"], layout.Rows);
         Assert.True(layout.IsTruncated);
+    }
+
+    [Fact]
+    public void ShownHead_CountsTheLineBreaksBetweenRows()
+    {
+        const string text = " alpha\nbravo charlie delta";
+        Assert.Equal(" alpha", Make(text, band: null)!.ShownHead(text));
+        Assert.Equal(text, Make(text, band: 130)!.ShownHead(text));
     }
 
     [Fact]
@@ -109,6 +118,38 @@ public sealed class GhostRowLayoutTests
         Assert.Null(Make("\ntwo", band: null));
 
     [Fact]
+    public void RowsBelowTheFieldAreCutAtALineBreak()
+    {
+        var layout = Make("?\nHi, I am interested.", rowsThatFit: 1)!;
+        Assert.Equal(["?"], layout.Rows);
+        Assert.True(layout.IsTruncated);
+        Assert.Equal(2, Make("?\nHi, I am interested.", rowsThatFit: 2)!.Rows.Count);
+    }
+
+    [Fact]
+    public void RowsBelowTheFieldAreCutAtAWord()
+    {
+        var layout = Make(Long, firstRow: 100, band: 150, rowsThatFit: 2)!;
+        Assert.Equal([" alpha ", "bravo charlie"], layout.Rows);
+        Assert.True(layout.IsTruncated);
+    }
+
+    [Fact]
+    public void AnEmptyCaretRowNeedsRoomBelowIt()
+    {
+        Assert.Null(Make("alpha bravo", firstRow: 5, rowsThatFit: 1));
+        Assert.Equal(["", "alpha bravo"], Make("alpha bravo", firstRow: 5, rowsThatFit: 2)!.Rows);
+    }
+
+    [Fact]
+    public void ACutThatLeavesNothingToSeeDeclines() =>
+        Assert.Null(Make("\nHi", rowsThatFit: 1));
+
+    [Fact]
+    public void AHeadCutAtTheFieldsBottomDropsTheKeycap() =>
+        Assert.False(Make("?\nHi", keycap: 30, rowsThatFit: 1)!.ShowsKeycap);
+
+    [Fact]
     public void RightToLeft_IsOneRowAndDeclinesALineBreak()
     {
         Assert.Equal(["שלום עולם"], Make("שלום עולם", firstRow: 10, rightToLeft: true)!.Rows);
@@ -117,53 +158,6 @@ public sealed class GhostRowLayoutTests
 
     [Fact]
     public void EmptyText_HasNoLayout() => Assert.Null(Make(""));
-
-    [Fact]
-    public void RowsStopAtTheFieldBottom()
-    {
-        var layout = GhostRowLayout.Make(
-            new GhostRowLayout.Input("?\nHi, I am interested in this bag.", 300, 300, MaximumVisibleRows: 1),
-            Width)!;
-        Assert.Equal(["?"], layout.Rows);
-        Assert.True(layout.IsTruncated);
-        Assert.Equal("?", layout.VisibleText);
-    }
-
-    [Fact]
-    public void WrappedRowsStopAtTheFieldBottom()
-    {
-        var layout = GhostRowLayout.Make(
-            new GhostRowLayout.Input(Long, 100, 150, MaximumVisibleRows: 2),
-            Width)!;
-        Assert.Equal(2, layout.Rows.Count);
-        Assert.True(layout.IsTruncated);
-        Assert.False(layout.Rows[1].EndsWith(' '));
-        Assert.StartsWith(layout.VisibleText, Long);
-    }
-
-    [Fact]
-    public void EmptyCaretRowDoesNotStepBelowTheFieldBottom() =>
-        Assert.Null(GhostRowLayout.Make(
-            new GhostRowLayout.Input("alpha bravo", 5, 300, MaximumVisibleRows: 1),
-            Width));
-
-    [Fact]
-    public void RowFloor_UsesFieldBottomWhenCaretIsInside()
-    {
-        var caret = new ScreenRect(300, 210, 1, 18);
-        var field = new ScreenRect(100, 150, 500, 100); // bottom = 250
-        double floor = GhostWrapBandPolicy.RowFloor(new GhostWrapBandPolicy.Input(caret, field, null, 0, 1920, 1, 1080));
-        Assert.Equal(250, floor);
-    }
-
-    [Fact]
-    public void RowFloor_IgnoresFieldThatDoesNotHoldCaret()
-    {
-        var caret = new ScreenRect(300, 400, 1, 18);
-        var field = new ScreenRect(100, 150, 500, 100);
-        double floor = GhostWrapBandPolicy.RowFloor(new GhostWrapBandPolicy.Input(caret, field, null, 0, 1920, 1, 1080));
-        Assert.Equal(1080 - GhostWrapBandPolicy.ScreenMargin, floor);
-    }
 }
 
 public sealed class GhostCardPlacementTests

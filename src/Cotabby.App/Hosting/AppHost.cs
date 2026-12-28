@@ -205,7 +205,7 @@ public sealed class AppHost : IAsyncDisposable
         // runs, and the live engine is read per request so the endpoint never gets one.
         TypingHistory = new TypingHistoryStore(
             DpapiTypingHistoryKeyStore.StandardVault(), Settings.TypingHistoryPreferences,
-            logger: loggers.CreateLogger<TypingHistoryStore>());
+            logger: loggers.CreateLogger<TypingHistoryStore>(), deleteDiagnosticLogs: _fileLog.DeleteLogs);
         var historyAwareEngine = new TypingHistoryPhraseEngine(
             _router, TypingHistory, () => _router.UseEndpoint, () => Settings.TypingHistoryEnabled);
 
@@ -307,9 +307,14 @@ public sealed class AppHost : IAsyncDisposable
         }
         if (Settings.Engine == EngineKind.Endpoint)
         {
-            return Settings.EndpointModel.Length > 0
-                ? (true, $"Ready · {Settings.EndpointModel}")
-                : (false, "No endpoint model selected");
+            return _endpoint.Problem switch
+            {
+                null => (true, $"Ready · {Settings.EndpointModel}"),
+                OpenAICompatibleEndpointError.EmptyModelName => (false, "No endpoint model selected"),
+                OpenAICompatibleEndpointError.UnapprovedServer =>
+                    (false, "Endpoint server not confirmed. Press Test Connection in Settings."),
+                _ => (false, "Endpoint address can't be used"),
+            };
         }
         return Runtime is { IsReady: true, ActiveModel: { } model }
             ? (true, $"Ready · {model.DisplayName}")
@@ -333,6 +338,7 @@ public sealed class AppHost : IAsyncDisposable
     /// Restores every preference to its default. Like upstream, app state that is not a preference
     /// stays: the chosen model, onboarding, the accepted-word count, Open at Login and the typing
     /// history switches with their excluded apps. Emoji and typing history live in their own files.
+    /// The endpoint server has to be confirmed with Test Connection again.
     /// </summary>
     public void ResetSettings()
     {
@@ -347,6 +353,7 @@ public sealed class AppHost : IAsyncDisposable
             TypingHistoryRecording = kept.TypingHistoryRecording,
             TypingHistoryExcludedApps = [.. kept.TypingHistoryExcludedApps],
         };
+        _endpoint.ClearApprovedOrigin();
         PersistSettings();
     }
 
