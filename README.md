@@ -13,12 +13,24 @@
 </p>
 
 <p align="center">
-  <sub>Version 0.9.5. A native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a>, the macOS app by FuJacob and contributors. It follows upstream main as of December 2026 (0a7bf97).</sub>
+  <sub>Version 0.9.5. Maintained fork of <a href="https://github.com/Msde-7/cotabby-windows">Msde-7/cotabby-windows</a> (synced through <code>7765dfa</code>), a native Windows port of <a href="https://github.com/FuJacob/cotabby">Cotabby</a> for macOS (upstream <code>0a7bf97</code>).</sub>
 </p>
 
 ---
 
 **Works alone or with Retype.** Cotabby fixes typos & switches the Hebrew / English layout by itself. If you also run [Retype](https://github.com/pupontech/retype), Cotabby leaves both jobs to it & only shows suggestions, so no word is fixed twice. Both fix a word at the space while you keep typing. Retype also switches layout mid-word & holds Enter until the last word is checked; Cotabby doesn't.
+
+## Improvements Over Upstream
+
+This fork tracks [`Msde-7/cotabby-windows`](https://github.com/Msde-7/cotabby-windows) (`7765dfa`) and [`FuJacob/cotabby`](https://github.com/FuJacob/cotabby) (`0a7bf97`) and adds:
+
+- **Faster Local Suggestions (`v0.9.5`) with full context preserved:** Opt-in under **Settings → Engine & Model → Faster Local Suggestions** for private loopback or LAN servers (public endpoints are untouched and never probed).
+  - **Native Ollama `/api/generate` raw path:** Detects local Ollama once via `/api/version` and streams with `raw: true`, `keep_alive: -1`, greedy decoding (`temperature: 0`, `top_k: 1`, `repeat_penalty: 1.0`), stop sequences, and trailing-space BPE handling—eliminating KV/SSM cache rollbacks caused by chat turn suffixes while keeping the full 14,000-character context window.
+  - **Focus prompt prewarming:** Evaluates newly focused documents ahead of the first keystroke (`num_predict: 1`) so the first suggestion starts warm.
+  - **Live typing lookahead, zero-stall first-word streaming, and TTFT debounce:** Keeps predictions alive while you type along (`PredictAheadWhileTyping`), stops the partial throttle from stalling the first complete word, paces debouncing by time-to-first-text (`0–10 ms` on fast servers), and skips speculative offer-time prefetches that would evict Ollama's active cache slot.
+  - **Measured impact** (Ollama `qwen3.8:9b` over WARP on a 6K-character document, full context kept): cold first suggestion **1,393 ms → 213 ms** (**6.5× faster**, **7.0×** with instant display), warm keystroke **544 ms → 169 ms** (**3.2× faster**, **3.8×** with instant display), and **0 ms** when typing through predicted words or accepting continuations.
+- **Offline English & Hebrew typo correction and layout switching:** Embedded Rust Retype v0.3.9 FFI engine with immediate space-triggered fixes, automatic Hebrew/English layout switching (including short preceding words), single-undoable Windows 11 Notepad replacements, and automatic hand-off when the standalone [Retype](https://github.com/pupontech/retype) app is running.
+- **Additional compact local models & prebuilt releases:** Adds SmolLM2 135M/360M, Granite 4.0 350M, and Qwen 2.5 0.5B alongside self-contained Windows x64 ZIPs on [GitHub Releases](https://github.com/pupontech/cotabby-windows/releases).
 
 ## What It Does
 
@@ -133,10 +145,10 @@ Every shortcut can be changed under Settings, Shortcuts. Cotabby lives in the sy
 
 ## Install
 
-There is no installer yet, so Cotabby runs from source. You need Windows 10 version 2004 or later on an x64 PC, and the [.NET 9 SDK](https://dotnet.microsoft.com/download).
+Download the latest self-contained Windows x64 ZIP from [GitHub Releases](https://github.com/pupontech/cotabby-windows/releases) (extract into a new folder and run `Cotabby.exe`—no .NET runtime required), or run from source with Windows 10 version 2004+ (x64) and the [.NET 9 SDK](https://dotnet.microsoft.com/download):
 
 ```powershell
-git clone https://github.com/Msde-7/cotabby-windows.git
+git clone https://github.com/pupontech/cotabby-windows.git
 cd cotabby-windows
 dotnet run --project src\Cotabby.App -c Release
 ```
@@ -227,6 +239,7 @@ Issues and pull requests are welcome. Behavior should match upstream unless Wind
 
 ## Acknowledgments
 
+- [Msde-7/cotabby-windows](https://github.com/Msde-7/cotabby-windows) for the native Windows port this fork builds on.
 - [Cotabby](https://github.com/FuJacob/cotabby) by FuJacob, jam-cai and akramj13. The design, the pipeline and most of the tests come from their work.
 - [llama.cpp](https://github.com/ggerganov/llama.cpp) and [LLamaSharp](https://github.com/SciSharp/LLamaSharp) for local inference.
 - [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon) for the tray icon.
