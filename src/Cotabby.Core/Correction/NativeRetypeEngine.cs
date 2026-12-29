@@ -57,6 +57,12 @@ public sealed class NativeRetypeEngine : IRetypeEngine
     private readonly IReadOnlyList<string> _ignoreWords;
     private readonly ILogger _logger;
     private readonly ReaderWriterLockSlim _handleLock = new();
+
+    /// <summary>
+    /// One evaluation runs at a time. The engine's score caches are not made for two threads, and
+    /// finding one in use panics across the C boundary, which ends the whole process.
+    /// </summary>
+    private readonly Lock _evaluateGate = new();
     private IntPtr _engineHandle;
     private bool _disposed;
     private Task? _loadTask;
@@ -196,7 +202,7 @@ public sealed class NativeRetypeEngine : IRetypeEngine
             IntPtr resPtr = IntPtr.Zero;
             try
             {
-                resPtr = _evaluateJson!(_engineHandle, reqPtr);
+                lock (_evaluateGate) resPtr = _evaluateJson!(_engineHandle, reqPtr);
                 string? resJson = ReadAndFreeUtf8(resPtr);
                 resPtr = IntPtr.Zero;
                 if (string.IsNullOrEmpty(resJson)) return RetypeDecision.None;

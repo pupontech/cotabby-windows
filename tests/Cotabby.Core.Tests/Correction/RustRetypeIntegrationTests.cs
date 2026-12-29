@@ -133,6 +133,31 @@ public sealed class RustRetypeIntegrationTests : IClassFixture<NativeRetypeFixtu
     }
 
     [Fact]
+    public async Task NativeRustEngine_HandlesConcurrentEvaluationsWithoutCrashing()
+    {
+        var advisor = new RetypeCorrectionAdvisor(_engine, new FakeLayoutService("us", "us", "il"));
+        var settings = SuggestionSettings.Default with
+        {
+            RetypeEnabled = true,
+            AutoSwitchKeyboardLayout = true,
+            Typos = new TypoGateSettings(true, true, true),
+        };
+        string[] inputs = ["I teh ", "this wroks ", "I thik ", "the nueral ", "akuo ", "where ware you "];
+
+        var tasks = Enumerable.Range(0, 8).Select(worker => Task.Run(() =>
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                string input = inputs[(worker + i) % inputs.Length];
+                var advice = advisor.Advise(input, settings);
+                Assert.Equal(TypoGateAction.ApplyCorrection, advice.Decision.Action);
+            }
+        })).ToArray();
+
+        await Task.WhenAll(tasks);
+    }
+
+    [Fact]
     public async Task Coordinator_AutoFixesTyposAndPreservesFastTypingWithoutInvokingLlmWhenCompletionsOff()
     {
         var layouts = new FakeLayoutService("us", "us", "il");
